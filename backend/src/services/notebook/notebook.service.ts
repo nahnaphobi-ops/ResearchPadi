@@ -1,7 +1,7 @@
 import { supabase } from '../../db/supabase.js';
 import { childLogger } from '../../lib/logger.js';
 import { chunkText } from '../rag/chunker.service.js';
-import { generateEmbedding, generateEmbeddings } from '../rag/embedder.service.js';
+import { embedStudentText, embedStudentTexts } from '../rag/embedder.service.js';
 import { MAX_SOURCE_CHARS } from './extract.service.js';
 import { PLAN_LIMITS } from '../../lib/workspace-plans.js';
 
@@ -105,7 +105,7 @@ export async function addSource(
   if (error || !source) throw new NotebookError('Could not save the source.', 500);
 
   // Embeddings are optional: without them search falls back to keywords.
-  const vectors = await generateEmbeddings(chunks);
+  const vectors = await embedStudentTexts(chunks);
   for (let i = 0; i < chunks.length; i += 200) {
     const { error: chunkError } = await supabase.from('notebook_chunks').insert(
       chunks.slice(i, i + 200).map((content, j) => ({
@@ -187,7 +187,7 @@ export async function searchSources(sessionId: string, query: string, limit = 10
   const sources = await listSources(sessionId);
   if (!sources.length) return [];
   const chosen = only?.length ? new Set(only) : null;
-  const embedding = await generateEmbedding(query).catch(() => null);
+  const embedding = await embedStudentText(query).catch(() => null);
 
   const { data, error } = await supabase.rpc('search_notebook', {
     p_session: sessionId,

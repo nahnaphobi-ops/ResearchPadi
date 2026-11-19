@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { perplexityKey } from '../../config/index.js';
 
 /**
  * Perplexity Agent API (replaced Sonar Chat Completions, retired 27 Sep 2026).
@@ -53,8 +54,8 @@ export function parseAgentResponse(body: any): AgentResult {
 }
 
 export async function callPerplexityAgent(preset: string, input: string, timeoutMs = 45_000): Promise<AgentResult> {
-  const key = process.env.PERPLEXITY_API_KEY;
-  if (!key) throw new Error('PERPLEXITY_API_KEY not configured');
+  const key = perplexityKey();
+  if (!key) throw new Error('Perplexity is switched off (PERPLEXITY_ENABLED) or PERPLEXITY_API_KEY is not set');
 
   const response = await axios.post(
     AGENT_URL,

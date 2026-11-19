@@ -5,6 +5,7 @@ import { getReadyRedis } from '../../lib/redis.js';
 import { aiCircuitBreaker } from '../../lib/circuit-breaker.js';
 import { assertBudget, recordSpend, getBudget } from '../../lib/ai-budget.js';
 import { callPerplexityAgent, type AgentSource } from './perplexity-agent.js';
+import { perplexityKey } from '../../config/index.js';
 import { isOfflineMode, offlineResponse } from './offline.service.js';
 import { withOriginalityRule } from './originality.js';
 import { withAccuracyRule } from './accuracy.js';
@@ -35,7 +36,7 @@ function getAnthropic(): Anthropic {
 function hasProvider(provider: Provider): boolean {
   switch (provider) {
     case 'anthropic': return !!process.env.ANTHROPIC_API_KEY;
-    case 'perplexity': return !!process.env.PERPLEXITY_API_KEY;
+    case 'perplexity': return !!perplexityKey();
     default: return false;
   }
 }

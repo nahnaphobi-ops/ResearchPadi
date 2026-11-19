@@ -10,6 +10,7 @@ Object.assign(process.env, {
   ANTHROPIC_API_KEY: 'test-key',
   OPENAI_API_KEY: '',
   PERPLEXITY_API_KEY: 'test-key',
+  PERPLEXITY_ENABLED: 'true',
   REDIS_URL: '',
   SUPABASE_URL: '',
   SUPABASE_SERVICE_ROLE_KEY: '',

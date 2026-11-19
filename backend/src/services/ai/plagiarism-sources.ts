@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { CONFIG } from '../../config/index.js';
+import { perplexityKey } from '../../config/index.js';
 import { cacheGet, CACHE_TTL } from '../../lib/cache.js';
 import { childLogger } from '../../lib/logger.js';
 import { searchKnowledge } from '../rag/retriever.service.js';
@@ -174,8 +174,8 @@ export const webSource: PlagiarismSource = {
   name: 'Open web',
   search: async (sentences) => {
     if (isOfflineMode()) return OFFLINE;
-    const key = CONFIG.PERPLEXITY_API_KEY;
-    if (!key) return { passages: [], status: 'skipped', note: 'not set up' };
+    const key = perplexityKey();
+    if (!key) return { passages: [], status: 'skipped', note: process.env.PERPLEXITY_API_KEY ? 'switched off' : 'not set up' };
     if (Date.now() < webRetryAt) return { passages: [], status: 'skipped', note: 'unavailable, check the Perplexity key and credit' };
 
     const result = await searchEach(pickQueries(sentences, 5).map((s) => s.slice(0, 300)), async (q) =>

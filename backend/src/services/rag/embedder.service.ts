@@ -52,6 +52,7 @@ function getEmbeddingConfig(): { url: string; headers: Record<string, string>; m
   };
 }
 
+/** Public library text only (harvested theses, published abstracts). Student text goes through embedStudentText. */
 export const generateEmbedding = async (text: string) => {
   const config = getEmbeddingConfig();
 
@@ -89,6 +90,7 @@ const EMBED_BATCH = 96;
 /**
  * Embed many texts in batched requests. Returns one entry per input, null where
  * embedding isn't available (no provider configured, or the request failed).
+ * Public library text only; student text goes through embedStudentTexts.
  */
 export const generateEmbeddings = async (texts: string[]): Promise<(number[] | null)[]> => {
   const config = getEmbeddingConfig();
@@ -122,3 +124,20 @@ export const generateEmbeddings = async (texts: string[]): Promise<(number[] | n
   }
   return out;
 };
+
+/**
+ * Anthropic only for now (decision D1): student text (their sentences, uploads,
+ * questions, topics) goes to no embedding provider unless
+ * STUDENT_TEXT_EMBEDDINGS_ENABLED=true. Read at call time; search falls back to keywords.
+ */
+export function studentTextEmbeddingsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STUDENT_TEXT_EMBEDDINGS_ENABLED === 'true';
+}
+
+/** Student text: null (keyword search) unless student text embeddings are switched on. */
+export const embedStudentText = async (text: string): Promise<number[] | null> =>
+  (studentTextEmbeddingsEnabled() ? generateEmbedding(text) : null);
+
+/** Student texts: all null (keyword search) unless student text embeddings are switched on. */
+export const embedStudentTexts = async (texts: string[]): Promise<(number[] | null)[]> =>
+  (studentTextEmbeddingsEnabled() ? generateEmbeddings(texts) : texts.map(() => null));

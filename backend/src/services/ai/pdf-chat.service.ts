@@ -1,4 +1,4 @@
-import { generateEmbedding } from '../rag/embedder.service.js';
+import { embedStudentText } from '../rag/embedder.service.js';
 import { supabase } from '../../db/supabase.js';
 import { CONFIG } from '../../config/index.js';
 
@@ -85,13 +85,13 @@ export async function findRelevantChunks(
     const pdf = pdfStore.get(pdfId);
     if (!pdf) continue;
 
-    const queryEmbedding = await generateEmbedding(query);
+    const queryEmbedding = await embedStudentText(query);
 
     for (const chunk of pdf.chunks) {
       let relevance = 0;
 
       if (queryEmbedding) {
-        const chunkEmbedding = await generateEmbedding(chunk.text);
+        const chunkEmbedding = await embedStudentText(chunk.text);
         if (chunkEmbedding) {
           relevance = cosineSimilarity(queryEmbedding, chunkEmbedding);
         }

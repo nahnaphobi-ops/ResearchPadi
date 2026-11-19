@@ -1,5 +1,5 @@
 import { supabase } from '../../db/supabase.js';
-import { generateEmbedding } from './embedder.service.js';
+import { embedStudentText } from './embedder.service.js';
 import { CONFIG } from '../../config/index.js';
 import { cacheGet, CACHE_TTL } from '../../lib/cache.js';
 import { childLogger } from '../../lib/logger.js';
@@ -52,7 +52,8 @@ export async function searchKnowledge(query: string, opts: SearchOptions = {}): 
 
   return cacheGet(cacheKey, CACHE_TTL.RAG_SEARCH, async () => {
     // search_knowledge falls back to keyword ranking when p_embedding is NULL.
-    const embedding = opts.keywordOnly ? null : await generateEmbedding(text.slice(0, 2000));
+    // Queries come from students (topics, sentences, search terms): embedStudentText.
+    const embedding = opts.keywordOnly ? null : await embedStudentText(text.slice(0, 2000));
     const { data, error } = await supabase.rpc('search_knowledge', {
       p_query: text,
       p_embedding: embedding,

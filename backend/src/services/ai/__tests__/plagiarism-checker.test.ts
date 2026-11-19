@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { checkPlagiarism, compareToSource } from '../plagiarism-checker.service.js';
 import { PLAGIARISM_SOURCES, webSource, type Passage, type PlagiarismSource, type SourceResult } from '../plagiarism-sources.js';
 import { keywordQuery, pickQueries } from '../plagiarism-text.js';
-import { CONFIG } from '../../../config/index.js';
 
 // A thesis passage on the same topic the student is writing about.
 const THESIS = 'Mobile money services have spread quickly across Ghana since MTN launched its platform in 2009. '
@@ -154,13 +153,13 @@ test('the check covers the library, Ghana repositories, scholarly databases, Wik
 });
 
 test('web search is skipped, not failed, when no Perplexity key is set', async () => {
-  const saved = CONFIG.PERPLEXITY_API_KEY;
-  (CONFIG as { PERPLEXITY_API_KEY?: string }).PERPLEXITY_API_KEY = '';
+  const saved = process.env.PERPLEXITY_API_KEY;
+  process.env.PERPLEXITY_API_KEY = '';
   try {
     const result = await webSource.search([COPIED]);
     assert.deepEqual(result, { passages: [], status: 'skipped', note: 'not set up' });
   } finally {
-    (CONFIG as { PERPLEXITY_API_KEY?: string }).PERPLEXITY_API_KEY = saved;
+    process.env.PERPLEXITY_API_KEY = saved ?? '';
   }
 });
 

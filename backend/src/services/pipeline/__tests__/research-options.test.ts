@@ -13,6 +13,7 @@ Object.assign(process.env, {
   ANTHROPIC_API_KEY: 'test-key',
   OPENAI_API_KEY: 'sk-test',
   PERPLEXITY_API_KEY: 'pplx-test',
+  PERPLEXITY_ENABLED: 'true',
   SUPABASE_URL: 'http://supabase.test',
   SUPABASE_SERVICE_ROLE_KEY: 'test-key',
   REDIS_URL: '',
@@ -57,9 +58,30 @@ test('a keyword-only knowledge search sends the query to no embedding provider',
   assert.equal(rpcBodies[0].p_embedding, null);
 });
 
-test('a normal knowledge search still embeds the query (so the check above can fail)', async () => {
+test('by default a knowledge search sends the query to no AI provider: queries are student text', async () => {
   await retriever.searchKnowledge('malaria bed nets Kumasi', { limit: 3 });
-  assert.ok(hosts.includes('api.openai.com'));
+  assert.deepEqual(hosts.filter((h) => AI_HOSTS.includes(h)), []);
+  assert.equal(rpcBodies[0]?.p_embedding, null);
+});
+
+test('with student text embeddings switched on, a knowledge search embeds the query (so the checks can fail)', async () => {
+  process.env.STUDENT_TEXT_EMBEDDINGS_ENABLED = 'true';
+  try {
+    await retriever.searchKnowledge('malaria bed nets Kumasi', { limit: 3 });
+    assert.ok(hosts.includes('api.openai.com'));
+  } finally {
+    process.env.STUDENT_TEXT_EMBEDDINGS_ENABLED = '';
+  }
+});
+
+test('a keyword-only search stays keyword-only even with student text embeddings on (care studies)', async () => {
+  process.env.STUDENT_TEXT_EMBEDDINGS_ENABLED = 'true';
+  try {
+    await retriever.searchKnowledge('postpartum haemorrhage management', { keywordOnly: true, limit: 3 });
+    assert.deepEqual(hosts.filter((h) => AI_HOSTS.includes(h)), []);
+  } finally {
+    process.env.STUDENT_TEXT_EMBEDDINGS_ENABLED = '';
+  }
 });
 
 test('care study research reaches no AI provider and no Semantic Scholar', async () => {
@@ -68,9 +90,9 @@ test('care study research reaches no AI provider and no Semantic Scholar', async
   assert.deepEqual(hosts.filter((h) => AI_HOSTS.includes(h) || h === 'api.semanticscholar.org'), []);
 });
 
-test('v2 research skips web search and Semantic Scholar but may embed a plain topic', async () => {
+test('v2 research sends the topic to no AI provider and skips Semantic Scholar', async () => {
   await research.performResearch('malaria bed nets Kumasi v2', { webSearch: false, semanticScholar: false });
-  assert.ok(!hosts.includes('api.perplexity.ai'));
+  assert.deepEqual(hosts.filter((h) => AI_HOSTS.includes(h)), []);
   assert.ok(!hosts.includes('api.semanticscholar.org'));
 });
 

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { supabase } from '../db/supabase.js';
 import { getRedis, redisSupportsBullmq } from '../lib/redis.js';
 import { childLogger } from '../lib/logger.js';
+import { perplexityKey } from '../config/index.js';
 
 const log = childLogger('health');
 
@@ -105,7 +106,7 @@ async function checkAiProviders(): Promise<CheckResult> {
   const providers: string[] = [];
   if (process.env.ANTHROPIC_API_KEY) providers.push('anthropic');
   if (process.env.OPENAI_API_KEY) providers.push('openai');
-  if (process.env.PERPLEXITY_API_KEY) providers.push('perplexity');
+  if (perplexityKey()) providers.push('perplexity');
 
   if (providers.length === 0) {
     return { status: 'skipped', message: 'No AI providers configured' };

@@ -1,6 +1,7 @@
 import { childLogger } from '../../lib/logger.js';
 import { cacheGet, CACHE_TTL } from '../../lib/cache.js';
 import { aiCall } from './gateway.service.js';
+import { perplexityKey } from '../../config/index.js';
 
 const log = childLogger('perplexity');
 
@@ -14,8 +15,8 @@ const RESEARCH_INSTRUCTIONS =
  * not configured or fails; research then relies on the scholarly sources alone.
  */
 export const searchPerplexity = async (topic: string): Promise<string | null> => {
-  if (!process.env.PERPLEXITY_API_KEY) {
-    log.debug('Perplexity API Key missing');
+  if (!perplexityKey()) {
+    log.debug('Perplexity is switched off or has no key');
     return null;
   }
 
