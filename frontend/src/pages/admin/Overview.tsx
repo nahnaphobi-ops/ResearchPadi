@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { StatCardsSkeleton } from '../../components/loading/PageSkeletons';
 import { adminService } from '../../services/adminService';
 import type { AdminOverview as AdminOverviewData } from '../../types/admin';
 
@@ -17,7 +18,7 @@ export default function AdminOverview() {
     return () => { ignore = true; };
   }, []);
 
-  if (loading) return <AdminLayout><div className="p-10 text-center text-gray-500">Loading...</div></AdminLayout>;
+  if (loading) return <AdminLayout><StatCardsSkeleton /></AdminLayout>;
   if (error) return <AdminLayout><div className="p-10 text-center text-red-500">{error}</div></AdminLayout>;
 
   return (

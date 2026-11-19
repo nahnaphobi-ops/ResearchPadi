@@ -7,7 +7,7 @@
     "loadtest": "k6 run loadtest/k6-test.js",
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "node scripts/check-no-spinners.mjs && eslint .",
     "preview": "vite preview"
   },
   "dependencies": {

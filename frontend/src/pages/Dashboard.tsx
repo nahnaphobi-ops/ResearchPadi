@@ -10,6 +10,9 @@ import PaperStatusBadge from '../components/papers/PaperStatusBadge';
 import { ArrowUpRight, Download, FileText, Plus, RefreshCw, WalletCards } from 'lucide-react';
 import type { Paper } from '../types';
 import { isGenerating } from '../utils/paperStatus';
+import ShimmerText from '../components/loading/ShimmerText';
+import ThinkingStatus from '../components/loading/ThinkingStatus';
+import { PaperListSkeleton } from '../components/loading/PageSkeletons';
 
 export default function Dashboard() {
   const [papers, setPapers] = useState<Paper[]>([]);
@@ -167,17 +170,14 @@ export default function Dashboard() {
           )}
           {hasPaperInProgress && (
             <span className="text-xs text-muted inline-flex items-center gap-1.5">
-              <RefreshCw size={12} className="animate-spin [animation-duration:3s]" /> Updating automatically
+              <RefreshCw size={12} aria-hidden /> <ShimmerText>Updating automatically</ShimmerText>
             </span>
           )}
         </div>
 
         <div className="bg-white rounded-[14px] border border-rule overflow-hidden">
           {loading ? (
-            <div className="p-14 text-center text-muted">
-              <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-navy rounded-full animate-spin" />
-              Loading your research history...
-            </div>
+            <PaperListSkeleton label="Loading your research history" />
           ) : papers.length === 0 ? (
             <div className="p-16 text-center">
               <div className="w-16 h-16 bg-brand-soft rounded-2xl grid place-items-center mx-auto mb-5">
@@ -208,9 +208,7 @@ export default function Dashboard() {
                   </div>
                   <div className="flex flex-col gap-1">
                     <PaperStatusBadge status={paper.status} />
-                    {isGenerating(paper.status) && paper.progress_step && (
-                      <span className="text-[11px] text-muted">{paper.progress_step}</span>
-                    )}
+                    {isGenerating(paper.status) && <ThinkingStatus size="sm" step={paper.progress_step} />}
                   </div>
                   <div className="flex gap-2 md:justify-end">
                     {paper.status === 'completed' ? (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ReviewWorkSkeleton } from '../components/loading/PageSkeletons';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { ArrowLeft, Check, Clock, Copy, CornerDownRight, X } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
@@ -105,7 +106,7 @@ export default function ReviewFeedback() {
   return (
     <AppShell wide>
       <Link to="/reviews" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Reviews</Link>
-      {!detail ? <p className="mt-4 text-muted">Loading…</p> : (
+      {!detail ? <ReviewWorkSkeleton label="Loading the feedback" /> : (
         <>
           <div className="mt-3 mb-5">
             <p className="eyebrow mb-1">{SOURCE_LABEL[detail.source_type]} review</p>

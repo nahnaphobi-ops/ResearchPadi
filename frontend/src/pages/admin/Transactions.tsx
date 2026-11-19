@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { TableSkeleton } from '../../components/loading/PageSkeletons';
 import { adminService } from '../../services/adminService';
 import type { AdminTransaction, Paged } from '../../types/admin';
 
@@ -50,7 +51,7 @@ export default function AdminTransactions() {
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-gray-500">Loading...</div>
+        <TableSkeleton label="Loading transactions" cols={8} />
       ) : (
         <>
           <div className="bg-white rounded-[14px] border border-rule shadow-soft overflow-x-auto">

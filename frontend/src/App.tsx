@@ -6,6 +6,7 @@ import { authService } from './services/apiService';
 import ProtectedRoute from './components/ProtectedRoute';
 import ProtectedAdminRoute from './components/admin/ProtectedAdminRoute';
 import { dismissSplash } from './utils/splash';
+import { AppPageSkeleton } from './components/loading/PageSkeletons';
 
 // Lazy-loaded pages for code splitting
 const Landing = lazy(() => import('./pages/Landing'));
@@ -41,14 +42,6 @@ const Terms = lazy(() => import('./pages/legal/Terms'));
 const Privacy = lazy(() => import('./pages/legal/Privacy'));
 const Refunds = lazy(() => import('./pages/legal/Refunds'));
 
-function LoadingSpinner() {
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-navy"></div>
-    </div>
-  );
-}
-
 /** Sits inside Suspense beside the routes, so it mounts only once the first page has loaded. */
 function SplashDismiss() {
   useEffect(() => dismissSplash(), []);
@@ -70,7 +63,7 @@ function App() {
   useIdleLogout();
   return (
     <Router>
-      <Suspense fallback={<LoadingSpinner />}>
+      <Suspense fallback={<AppPageSkeleton />}>
         <SplashDismiss />
         <Routes>
           <Route path="/" element={<Landing />} />

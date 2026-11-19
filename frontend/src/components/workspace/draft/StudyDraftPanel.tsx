@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent } from 'react';
 import type { Editor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
-import { BookOpen, ClipboardCheck, Lightbulb, Loader2, MessageSquareText, Search } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Lightbulb, MessageSquareText, Search } from 'lucide-react';
+import ThinkingStatus from '../../loading/ThinkingStatus';
+import { PanelSkeleton } from '../../loading/PageSkeletons';
 import { workspaceService, type CoachMode, type StudyDraft } from '../../../services/workspaceService';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { markdownToHtml } from '../inlineAI/markdown';
@@ -112,7 +114,7 @@ export default function StudyDraftPanel({ editor, sessionId }: Props) {
   };
 
   if (error) return <p role="alert" className="p-4 text-[12.5px] text-[#a4262c]">{error}</p>;
-  if (!draft) return <p className="p-4 flex items-center gap-2 text-[12.5px] text-[#605e5c]"><Loader2 size={14} className="animate-spin" /> Loading your study draft…</p>;
+  if (!draft) return <PanelSkeleton label="Loading your study draft" items={4} className="p-4" />;
 
   const pct = overlap ? Math.round(overlap.share * 100) : 0;
   const tone = pct >= 25 ? 'text-[#a4262c] bg-[#fde7e9] border-[#f1bbbc]' : pct >= 10 ? 'text-[#8a6914] bg-[#fff4ce] border-[#f2d98c]' : 'text-[#107c10] bg-[#dff6dd] border-[#a7d8a2]';
@@ -157,7 +159,7 @@ export default function StudyDraftPanel({ editor, sessionId }: Props) {
           </div>
           {coachMode && (
             <div className="mt-2 rounded-md border border-[#c7e0f4] bg-[#f3f9fd] p-2.5" aria-live="polite">
-              {coachBusy && !coachText && <p className="flex items-center gap-1.5 text-[12px] text-[#605e5c]"><Loader2 size={13} className="animate-spin" /> {coachMode === 'guide' ? 'Planning…' : 'Reading your section…'}</p>}
+              {coachBusy && !coachText && <ThinkingStatus size="sm" step={coachMode === 'guide' ? 'Planning' : 'Reading your section'} />}
               {coachText && <div className="inline-ai-preview text-[12.5px] leading-relaxed" dangerouslySetInnerHTML={{ __html: markdownToHtml(coachText) }} />}
               {coachError && <p className="text-[12px] text-[#a4262c]">{coachError}</p>}
             </div>

@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../utils/apiError';
 import ReviewRequestDialog from '../components/reviews/ReviewRequestDialog';
 import SeriesCharts from '../components/care-study/SeriesCharts';
 import { isAxiosError } from 'axios';
+import { SectionEditorSkeleton } from '../components/loading/PageSkeletons';
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, Download, GraduationCap, History, Lightbulb, Lock, MessageCircleQuestion, Plus, Sparkles, Trash2, X,
 } from 'lucide-react';
@@ -295,10 +296,7 @@ export default function CareStudyEditor() {
         {error ? (
           <div role="alert" className="p-4 bg-red-100 text-red-700 rounded-[10px] text-sm">{error}</div>
         ) : (
-          <div className="py-16 text-center text-muted">
-            <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-brand rounded-full animate-spin" />
-            Loading care study...
-          </div>
+          <SectionEditorSkeleton />
         )}
       </AppShell>
     );

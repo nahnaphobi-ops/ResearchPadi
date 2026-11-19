@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import type { Editor } from '@tiptap/react';
 import {
   BookOpenCheck, ClipboardList, Columns3, Copy, ExternalLink, FileText, FileType2, Globe, HelpCircle, Library, Link2, Lightbulb,
-  ListTree, Loader2, Lock, Pencil, Plus, Quote, Search, Send, Sparkles, StickyNote, Table, Trash2, Upload, X,
+  ListTree, Lock, Pencil, Plus, Quote, Search, Send, Sparkles, StickyNote, Table, Trash2, Upload, X,
 } from 'lucide-react';
+import ThinkingStatus from '../../loading/ThinkingStatus';
+import { PanelSkeleton } from '../../loading/PageSkeletons';
 import { workspaceService } from '../../../services/workspaceService';
 import type { Source } from '../citations/types';
 import { apiErrorMessage } from '../../../utils/apiError';
@@ -303,7 +305,7 @@ export default function NotebookPanel({ editor, sessionId, plan, maxSources }: P
           <div className="mt-2 space-y-1.5">
             <form onSubmit={searchLibrary} className="flex gap-1.5">
               <input autoFocus value={libraryQuery} onChange={(e) => setLibraryQuery(e.target.value)} placeholder="Search Ghanaian theses and journals…" aria-label="Search the library" className="min-w-0 flex-1 rounded-md border border-[#c8c6c4] px-2 py-1.5 text-[12.5px] outline-none focus:border-[#7c3aed]" />
-              <button type="submit" disabled={!libraryQuery.trim() || librarySearching} aria-label="Search" className="rounded-md bg-[#7c3aed] px-2.5 text-white disabled:opacity-40">{librarySearching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}</button>
+              <button type="submit" disabled={!libraryQuery.trim() || librarySearching} aria-label="Search" className="rounded-md bg-[#7c3aed] px-2.5 text-white disabled:opacity-40"><Search size={14} className={librarySearching ? 'animate-pulse' : ''} /></button>
             </form>
             {libraryResults && libraryResults.length === 0 && <p className="text-[12px] text-[#8a8886]">No matches. Try different words.</p>}
             {libraryResults && libraryResults.length > 0 && (
@@ -338,7 +340,7 @@ export default function NotebookPanel({ editor, sessionId, plan, maxSources }: P
           </form>
         )}
 
-        {busy && <p className="mt-2 flex items-center gap-1.5 text-[12px] text-[#605e5c]"><Loader2 size={13} className="animate-spin" /> {busy}</p>}
+        {busy && <ThinkingStatus size="sm" step={busy} className="mt-2" />}
         {full && !isPremium && (
           <p className="mt-2 text-[12px] leading-relaxed text-[#605e5c]">
             Your plan holds {sourceLimit} sources per document.{' '}
@@ -348,7 +350,7 @@ export default function NotebookPanel({ editor, sessionId, plan, maxSources }: P
         {error && <p role="alert" className="mt-2 text-[12px] text-[#a4262c]">{error}</p>}
 
         <div className="mt-2 max-h-[30vh] space-y-1 overflow-y-auto">
-          {loading && <p className="text-[12px] text-[#8a8886]">Loading…</p>}
+          {loading && <PanelSkeleton label="Loading your sources" items={2} />}
           {!loading && sources.length === 0 && !busy && (
             <p className="rounded-md bg-[#faf5ff] px-2.5 py-2 text-[12px] leading-relaxed text-[#5b21b6]">
               {isPremium
@@ -452,7 +454,7 @@ export default function NotebookPanel({ editor, sessionId, plan, maxSources }: P
               <div className="px-2.5 py-2">
                 {m.content
                   ? <div onClick={onChipClick(i)} className="inline-ai-preview notebook-answer text-[12.5px] leading-relaxed text-[#252423]" dangerouslySetInnerHTML={{ __html: answerToChipHtml(m.content, m.citations ?? []) }} />
-                  : m.status === 'streaming' && <p className="flex items-center gap-1.5 text-[12px] text-[#8a8886]"><Loader2 size={13} className="animate-spin" /> Reading your sources…</p>}
+                  : m.status === 'streaming' && <ThinkingStatus size="sm" step="Reading your sources" />}
                 {m.error && <p className={`mt-1 text-[12px] ${m.status === 'error' ? 'text-[#a4262c]' : 'text-[#8a6914]'}`}>{m.error}</p>}
               </div>
 

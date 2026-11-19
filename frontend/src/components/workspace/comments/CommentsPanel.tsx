@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
-import { Loader2, MessageSquarePlus, RefreshCw, Share2 } from 'lucide-react';
+import { MessageSquarePlus, RefreshCw, Share2 } from 'lucide-react';
+import { PanelSkeleton } from '../../loading/PageSkeletons';
 import { sharingService, type DocComment } from '../../../services/sharingService';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { locateAnchor, occurrenceAt } from '../review/reviewMarks';
@@ -138,7 +139,7 @@ export default function CommentsPanel({ editor, sessionId, onShare }: Props) {
 
       {error && <p role="alert" className="text-[12px] text-[#a4262c]">{error}</p>}
       {loading ? (
-        <p className="flex items-center gap-1.5 text-[#605e5c]"><Loader2 size={13} className="animate-spin" /> Loading…</p>
+        <PanelSkeleton label="Loading comments" />
       ) : (
         <CommentThreads comments={comments} activeId={activeId} onSelect={select} onReply={reply} onResolve={resolve} onDelete={remove} showResolved={showResolved} />
       )}

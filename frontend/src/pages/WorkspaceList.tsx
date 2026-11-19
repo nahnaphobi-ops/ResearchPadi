@@ -7,6 +7,7 @@ import { useWorkspaceStore } from '../store/useWorkspaceStore';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import { FilePenLine, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { DocumentGridSkeleton } from '../components/loading/PageSkeletons';
 
 /** Workspace content is editor HTML; show a short plain-text preview. */
 function previewText(html: string): string {
@@ -76,12 +77,9 @@ export default function WorkspaceList() {
     return (
       <div className="min-h-screen flex flex-col app-shell">
         <Navbar />
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center text-muted">
-            <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-brand rounded-full animate-spin" />
-            Loading workspace...
-          </div>
-        </div>
+        <main className="flex-1 px-5 py-10 lg:px-8">
+          <DocumentGridSkeleton />
+        </main>
       </div>
     );
   }

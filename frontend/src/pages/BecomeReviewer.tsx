@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PanelSkeleton } from '../components/loading/PageSkeletons';
 import { ArrowLeft, CheckCircle2, Clock, GraduationCap, XCircle } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import { apiErrorMessage } from '../utils/apiError';
@@ -82,7 +83,11 @@ export default function BecomeReviewer() {
       </p>
 
       {error && <div role="alert" className="mb-6 rounded-[10px] bg-red-100 p-4 text-sm text-red-700">{error}</div>}
-      {loading && <p className="text-muted">Loading…</p>}
+      {loading && (
+        <div className="rounded-[14px] border border-rule bg-white p-6">
+          <PanelSkeleton label="Loading your reviewer status" items={2} />
+        </div>
+      )}
 
       {isReviewer && (
         <div className="rounded-[14px] border border-rule bg-white p-6">

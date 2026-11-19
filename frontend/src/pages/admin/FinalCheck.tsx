@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { PanelSkeleton, RowListSkeleton } from '../../components/loading/PageSkeletons';
 import { adminService } from '../../services/adminService';
 import { apiErrorMessage } from '../../utils/apiError';
 import type {
@@ -194,7 +195,7 @@ function Detail({ id, onDone }: { id: string; onDone: (message: string) => void 
   if (!data) {
     return error
       ? <p className="p-4 rounded-xl bg-red-100 text-sm text-red-700">{error}</p>
-      : <div className="p-10 text-center text-gray-500">Loading...</div>;
+      : <PanelSkeleton label="Loading the held paper" items={4} className="bg-white rounded-[14px] border border-rule p-6" />;
   }
 
   const { paper } = data;
@@ -446,7 +447,7 @@ export default function AdminFinalCheck() {
           />
         </>
       ) : papers === null ? (
-        <div className="p-10 text-center text-gray-500">Loading...</div>
+        <RowListSkeleton label="Loading held papers" />
       ) : (
         <>
           {error && <p className="mb-4 p-3 rounded-xl bg-red-100 text-sm text-red-700">{error}</p>}

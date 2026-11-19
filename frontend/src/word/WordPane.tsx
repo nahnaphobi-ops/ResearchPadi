@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
-import { BookMarked, Check, Loader2, LogOut, PenLine, Quote, Search, Sparkles } from 'lucide-react';
+import { BookMarked, Check, LogOut, PenLine, Quote, Search, Sparkles } from 'lucide-react';
+import ShimmerText from '../components/loading/ShimmerText';
 import { authService } from '../services/apiService';
 import { workspaceService } from '../services/workspaceService';
 import { apiErrorMessage, apiErrorStatus } from '../utils/apiError';
@@ -69,7 +70,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       )}
       {error && <p className="text-xs text-[#a4262c]">{error}</p>}
       <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
-        {busy && <Loader2 size={14} className="animate-spin" />} {sent ? 'Sign in' : 'Send code'}
+        <ShimmerText active={busy} tone="light">{sent ? 'Sign in' : 'Send code'}</ShimmerText>
       </button>
     </form>
   );
@@ -128,14 +129,14 @@ function WriteTab() {
           {EDITS.map((e) => (
             <button key={e.id} type="button" disabled={!!busy} onClick={() => edit(e.id)}
               className="flex items-center justify-center gap-1.5 rounded-lg border border-rule px-2 py-2 text-xs font-semibold text-navy hover:border-brand disabled:opacity-60">
-              {busy === e.id && <Loader2 size={12} className="animate-spin" />} {e.label}
+              <ShimmerText active={busy === e.id} tone="ink">{e.label}</ShimmerText>
             </button>
           ))}
         </div>
       </section>
       <button type="button" disabled={!!busy} onClick={continueWriting}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
-        {busy === 'continue' ? <Loader2 size={14} className="animate-spin" /> : <PenLine size={14} />} Continue writing at the cursor
+        <PenLine size={14} aria-hidden /> <ShimmerText active={busy === 'continue'} tone="light">Continue writing at the cursor</ShimmerText>
       </button>
       {error && <p className="text-xs text-[#a4262c]">{error}</p>}
       {result && (
@@ -199,7 +200,7 @@ function CiteTab() {
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search topics, titles, authors" aria-label="Search sources"
           className="min-w-0 flex-1 rounded-lg border border-rule px-3 py-2 text-sm" />
         <button type="submit" disabled={busy === 'search'} aria-label="Search" className="rounded-lg bg-brand px-3 text-white disabled:opacity-60">
-          {busy === 'search' ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
+          <Search size={14} className={busy === 'search' ? 'animate-pulse' : ''} />
         </button>
       </form>
       <ul className="space-y-2">
@@ -211,7 +212,7 @@ function CiteTab() {
               await insertCitation(s, style);
               setCited(Object.keys(savedSources()).length);
             })} className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand hover:underline disabled:opacity-60">
-              {busy === s.id ? <Loader2 size={12} className="animate-spin" /> : <Quote size={12} />} Cite at cursor
+              <Quote size={12} aria-hidden /> <ShimmerText active={busy === s.id} tone="brand">Cite at cursor</ShimmerText>
             </button>
           </li>
         ))}
@@ -225,7 +226,7 @@ function CiteTab() {
           const count = await updateCitations(style, true);
           return count ? `Reference list updated (${count} citation${count === 1 ? '' : 's'}).` : 'Reference list added. Cite a source to fill it.';
         })} className="flex w-full items-center justify-center gap-2 rounded-lg border border-brand px-3 py-2 text-sm font-semibold text-brand disabled:opacity-60">
-          {busy === 'refs' ? <Loader2 size={14} className="animate-spin" /> : <BookMarked size={14} />} Insert or update reference list
+          <BookMarked size={14} aria-hidden /> <ShimmerText active={busy === 'refs'} tone="brand">Insert or update reference list</ShimmerText>
         </button>
         <p className="text-[11px] text-muted">{cited} source{cited === 1 ? '' : 's'} saved in this document.</p>
       </section>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { BookMarked, Check, Copy, ExternalLink, Loader2, MapPin, Quote, Search, TextQuote } from 'lucide-react';
+import { BookMarked, Check, Copy, ExternalLink, MapPin, Quote, Search, TextQuote } from 'lucide-react';
 import { apiErrorMessage } from '../../utils/apiError';
 import { workspaceService } from '../../services/workspaceService';
 import { CITATION_STYLES, referencePreview, referenceText } from './citations/format';
@@ -156,7 +156,7 @@ export default function CitationPanel({ editor, selectedText, sessionId }: Props
                 className="flex-1 min-w-0 h-8 px-2 text-[12.5px] border border-[#8a8886] rounded-sm"
               />
               <button type="submit" disabled={loading || !query.trim()} className="h-8 w-9 grid place-items-center bg-[#2b579a] text-white rounded-sm hover:bg-[#1e4580] disabled:opacity-50" aria-label="Search">
-                {loading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+                <Search size={15} className={loading ? 'animate-pulse' : ''} />
               </button>
             </div>
             {selectedText.trim().length > 15 && (

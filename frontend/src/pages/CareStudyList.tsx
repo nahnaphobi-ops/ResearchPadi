@@ -6,6 +6,7 @@ import { paymentService } from '../services/paymentService';
 import { useAuthStore } from '../store/useAuthStore';
 import { apiErrorMessage } from '../utils/apiError';
 import { ArrowLeft, ArrowRight, FlaskConical, ShieldCheck, Stethoscope } from 'lucide-react';
+import { RowListSkeleton } from '../components/loading/PageSkeletons';
 import type { CareStudy, CareStudyTemplate } from '../types/careStudy';
 
 type StudySummary = Pick<CareStudy, 'id' | 'template_id' | 'pseudonym' | 'focus' | 'created_at' | 'updated_at'>;
@@ -99,10 +100,7 @@ export default function CareStudyList() {
       {error && <div role="alert" className="p-4 mb-6 bg-red-100 text-red-700 rounded-[10px] text-sm">{error}</div>}
 
       {loading ? (
-        <div className="py-16 text-center text-muted">
-          <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-brand rounded-full animate-spin" />
-          Loading...
-        </div>
+        <RowListSkeleton label={research ? 'Loading your research projects' : 'Loading your care studies'} />
       ) : (
         <>
           {shownStudies.length > 0 && (

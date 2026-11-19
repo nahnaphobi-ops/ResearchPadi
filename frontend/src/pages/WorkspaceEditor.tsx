@@ -24,6 +24,7 @@ import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
 import ShareDialog from '../components/workspace/comments/ShareDialog';
 import VersionHistory from '../components/workspace/comments/VersionHistory';
 import { apiErrorCode } from '../utils/apiError';
+import { DocumentSkeleton } from '../components/loading/PageSkeletons';
 import { colorFor, editorKey, joinLive, leaveLive, liveExtensions, othersHere, seedWhenSynced, type Live, type LiveUser } from '../components/workspace/collab/live';
 
 const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -313,12 +314,7 @@ export default function WorkspaceEditor() {
   }, []);
 
   if (!activeSession && !error) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f3f2f1]">
-        <div className="mx-auto mb-3 w-8 h-8 border-2 border-[#c8c6c4] border-t-[#2b579a] rounded-full animate-spin" />
-        <p className="text-[#605e5c] text-sm">Opening document…</p>
-      </div>
-    );
+    return <DocumentSkeleton office />;
   }
 
   const margins = MARGINS[settings.margins];

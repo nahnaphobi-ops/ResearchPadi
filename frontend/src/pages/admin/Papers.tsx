@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { TableSkeleton } from '../../components/loading/PageSkeletons';
 import { adminService } from '../../services/adminService';
 import type { AdminPaper, Paged } from '../../types/admin';
 
@@ -45,7 +46,7 @@ export default function AdminPapers() {
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-gray-500">Loading...</div>
+        <TableSkeleton label="Loading papers" cols={7} />
       ) : (
         <>
           <div className="bg-white rounded-[14px] border border-rule shadow-soft overflow-x-auto">
