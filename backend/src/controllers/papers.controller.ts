@@ -4,8 +4,7 @@ import { superviseAssembledPaper } from '../services/pipeline/supervise.service.
 import { formatPlan } from '../services/pipeline/plan.service.js';
 import { routeDrafting } from '../services/ai/router.service.js';
 import { buildResearchQuestionsPrompt, buildTopicRefinementPrompt } from '../services/ai/prompts.js';
-import { generateDocx } from '../services/documents/docx.service.js';
-import { generateStudyDraftPdf } from '../services/documents/study-draft-pdf.service.js';
+import { exportStudyDraft } from '../services/documents/export.service.js';
 import { paperQueue } from '../lib/queue.js';
 import { childLogger } from '../lib/logger.js';
 import { CONFIG } from '../config/index.js';
@@ -248,9 +247,8 @@ export const downloadPaper = async (req: Request, res: Response) => {
     toolVersion: '1.0',
   };
   const pdf = req.query.file === 'pdf';
-  const buffer = pdf
-    ? await generateStudyDraftPdf(paper.topic, paper.final_content, provenance)
-    : await generateDocx(paper.topic, paper.final_content, provenance);
+  // Pandoc for released v2 papers when PANDOC_RENDER_ENABLED is true; the built-in exporters otherwise or on failure.
+  const buffer = await exportStudyDraft(paper, pdf ? 'pdf' : 'docx', provenance);
 
   res.setHeader('Content-Type', pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   res.setHeader('Content-Disposition', attachmentDisposition(`${paper.topic} - study draft`, pdf ? '.pdf' : '.docx'));

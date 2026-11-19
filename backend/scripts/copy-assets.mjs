@@ -9,6 +9,8 @@ const ASSETS = [
   'blueprints',
   // Editable model prices for the AI review stage (services/review/pricing.ts).
   'services/review/pricing.json',
+  // The Word reference document and the Typst template for Pandoc exports (services/documents/pandoc/render.ts).
+  'services/documents/pandoc/assets',
 ];
 
 for (const path of ASSETS) {
