@@ -28,7 +28,7 @@ export interface Paper {
   supervisor_name?: string;
   target_word_count: number;
   actual_word_count?: number;
-  status: 'queued' | 'processing' | 'researching' | 'drafting' | 'supervising' | 'completed' | 'failed';
+  status: 'queued' | 'processing' | 'researching' | 'drafting' | 'supervising' | 'in_final_check' | 'held_for_privacy' | 'completed' | 'failed';
   progress_step?: string;
   chapters: Record<string, string>;
   final_content?: string;

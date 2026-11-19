@@ -37,6 +37,8 @@ export default function AdminPapers() {
           <option value="researching">Researching</option>
           <option value="drafting">Drafting</option>
           <option value="supervising">Supervising</option>
+          <option value="in_final_check">In final check</option>
+          <option value="held_for_privacy">Held for privacy</option>
           <option value="completed">Completed</option>
           <option value="failed">Failed</option>
         </select>

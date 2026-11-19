@@ -13,6 +13,7 @@ import { debitWallet, paperChargeReference, refundPaperFee } from '../lib/wallet
 import { attachmentDisposition } from '../lib/content-disposition.js';
 import { auditLog } from '../lib/audit.js';
 import { parseCareStudyBrief, type CareStudyBrief } from '../services/pipeline/care-study.service.js';
+import { pipelineConfig } from '../services/pipeline-v2/config.js';
 
 const log = childLogger('papers-controller');
 
@@ -25,7 +26,7 @@ const STUDY_DRAFT_AGREEMENT_VERSION = '2026-10-23';
 // Columns added by later migrations. Until one is applied, PostgREST rejects the
 // insert ("could not find the column", PGRST204); retry without them instead of
 // failing the order. The job still carries everything the pipeline needs.
-const OPTIONAL_PAPER_COLUMNS = ['research_questions', 'document_type', 'brief'];
+const OPTIONAL_PAPER_COLUMNS = ['research_questions', 'document_type', 'brief', 'pipeline_version'];
 
 async function insertPaper(row: Record<string, unknown>) {
   const first = await supabase.from('papers').insert(row).select().single();
@@ -116,6 +117,9 @@ export const submitFullPaper = async (req: Request, res: Response) => {
     insertData.document_type = 'care_study';
     insertData.brief = { care_study: careStudy };
   }
+  // Fixed at submit, so a paper never changes pipeline halfway. Care studies
+  // keep their own pipeline (case record checks, redaction and the privacy check).
+  if (!careStudy && pipelineConfig().v2) insertData.pipeline_version = 'v2';
 
   const { data: paper, error } = await insertPaper(insertData);
 
@@ -148,6 +152,8 @@ export const submitFullPaper = async (req: Request, res: Response) => {
       research_questions: careStudy ? undefined : research_questions,
       document_type: careStudy ? 'care_study' : 'research',
       care_study: careStudy,
+      // What was saved, not the flag: without the migration the column is dropped and the paper runs v1.
+      pipeline_version: paper.pipeline_version === 'v2' ? 'v2' : 'v1',
     });
     jobId = job.id;
     log.info({ paperId: paper.id, jobId: job.id }, 'Paper job enqueued');

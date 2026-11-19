@@ -6,6 +6,8 @@ import { validateEnv } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { startPaperWorker, stopPaperWorker } from './workers/paper.worker.js';
 import { startReviewWorker, stopReviewWorker } from './workers/review.worker.js';
+import { startCitationsWorker, stopCitationsWorker } from './workers/citations.worker.js';
+import { startSpendAlerts, stopSpendAlerts } from './services/pipeline-v2/spend-alert.js';
 import { initQueues, setupQueueEvents } from './lib/queue.js';
 import { closeRedis } from './lib/redis.js';
 import { closePools } from './db/supabase.js';
@@ -36,6 +38,8 @@ async function bootstrap() {
     setupQueueEvents();
     await startPaperWorker();
     await startReviewWorker();
+    await startCitationsWorker();
+    startSpendAlerts();
   }
 
   let server: ReturnType<typeof app.listen> | null = null;
@@ -52,6 +56,8 @@ async function bootstrap() {
     if (server) server.close();
     await stopPaperWorker();
     await stopReviewWorker();
+    await stopCitationsWorker();
+    stopSpendAlerts();
     await closeRedis();
     await closePools();
     process.exit(0);

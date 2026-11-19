@@ -32,6 +32,8 @@ export async function runSupervisor(args: {
   userId?: string;
   meta?: Record<string, unknown>;
   logUsage?: boolean;
+  /** Added to the supervisor's instructions (v2: keyed citations, fixes applied by an editor). */
+  systemNote?: string;
 }): Promise<SupervisorResult> {
   const { cfg, meta } = args;
   const items: unknown[] = [];
@@ -50,7 +52,7 @@ export async function runSupervisor(args: {
     try {
       const res = await callStructured({
         model: args.model,
-        system: supervisorSystem(remaining),
+        system: args.systemNote ? `${supervisorSystem(remaining)}\n\n${args.systemNote}` : supervisorSystem(remaining),
         user: buildSupervisorUser(args.paper, args.notes, already),
         schema: SUPERVISOR_SCHEMA,
         maxTokens: cfg.supervisorMaxTokens,

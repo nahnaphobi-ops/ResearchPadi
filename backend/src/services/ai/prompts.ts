@@ -165,8 +165,35 @@ export const buildChapterPrompt = (
   previousChapters: string,
   allSources: any[],
   researchQuestions?: string,
-  plan?: string
+  plan?: string,
+  /**
+   * v2 drafting: the sources (by library key), the plan and the Markdown
+   * format are in the system prompt, so this prompt points there instead of
+   * listing sources and the author-year format.
+   */
+  keyed = false
 ): string => {
+  const tail = keyed
+    ? `SOURCES, PAPER PLAN AND FORMAT: in the system prompt. Cite only by library key, exactly as the system prompt says.
+
+Write CHAPTER ${chapterNumber} now. Full content only.
+No preamble, no commentary, no meta-text.
+Begin directly with the chapter heading.`
+    : `SOURCES AVAILABLE FOR CITATION (cite with exactly the form in brackets):
+${allSources.map(s => `${citationKey(s)} — ${s.title}`).join('\n')}
+
+FORMATTING REQUIREMENTS:
+- Begin with: CHAPTER ${chapterNumber}
+- Then: ${chapterTitle} (centred, bold, caps)
+- Each section heading bold and numbered: ${sections[0]} etc.
+- End every chapter with a Chapter Summary section
+- APA 7th in-text citations: (Author, Year) or (Author et al., Year)
+- Never invent or hallucinate sources
+- Only cite sources listed above
+
+Write CHAPTER ${chapterNumber} now. Full content only.
+No preamble, no commentary, no meta-text.
+Begin directly with the chapter heading.`;
   return `
 You are a skilled academic writer producing Chapter ${chapterNumber}
 of a research paper for a Ghanaian ${institutionType} student.
@@ -194,21 +221,7 @@ ${previousChapters || 'None yet — this is Chapter 1.'}
 CHAPTER-SPECIFIC INSTRUCTIONS:
 ${buildChapterInstructions(chapterNumber)}
 
-SOURCES AVAILABLE FOR CITATION (cite with exactly the form in brackets):
-${allSources.map(s => `${citationKey(s)} — ${s.title}`).join('\n')}
-
-FORMATTING REQUIREMENTS:
-- Begin with: CHAPTER ${chapterNumber}
-- Then: ${chapterTitle} (centred, bold, caps)
-- Each section heading bold and numbered: ${sections[0]} etc.
-- End every chapter with a Chapter Summary section
-- APA 7th in-text citations: (Author, Year) or (Author et al., Year)
-- Never invent or hallucinate sources
-- Only cite sources listed above
-
-Write CHAPTER ${chapterNumber} now. Full content only.
-No preamble, no commentary, no meta-text.
-Begin directly with the chapter heading.
+${tail}
   `.trim();
 };
 

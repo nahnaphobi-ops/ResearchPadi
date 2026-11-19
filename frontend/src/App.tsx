@@ -35,6 +35,7 @@ const AdminUsers = lazy(() => import('./pages/admin/Users'));
 const AdminTransactions = lazy(() => import('./pages/admin/Transactions'));
 const AdminSubscriptions = lazy(() => import('./pages/admin/Subscriptions'));
 const AdminPapers = lazy(() => import('./pages/admin/Papers'));
+const AdminFinalCheck = lazy(() => import('./pages/admin/FinalCheck'));
 const AdminWritingAssist = lazy(() => import('./pages/admin/WritingAssist'));
 const Terms = lazy(() => import('./pages/legal/Terms'));
 const Privacy = lazy(() => import('./pages/legal/Privacy'));
@@ -102,6 +103,7 @@ function App() {
           <Route path="/admin/transactions" element={<ProtectedAdminRoute><AdminTransactions /></ProtectedAdminRoute>} />
           <Route path="/admin/subscriptions" element={<ProtectedAdminRoute><AdminSubscriptions /></ProtectedAdminRoute>} />
           <Route path="/admin/papers" element={<ProtectedAdminRoute><AdminPapers /></ProtectedAdminRoute>} />
+          <Route path="/admin/final-check" element={<ProtectedAdminRoute><AdminFinalCheck /></ProtectedAdminRoute>} />
           <Route path="/admin/writing-assist" element={<ProtectedAdminRoute><AdminWritingAssist /></ProtectedAdminRoute>} />
           <Route path="/admin/reviews" element={<ProtectedAdminRoute><AdminReviews /></ProtectedAdminRoute>} />
           <Route path="*" element={<NotFound />} />

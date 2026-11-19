@@ -1,5 +1,6 @@
 export type MatchStatus = 'verified' | 'partial_match' | 'unverified';
-export type MatchSource = 'rag' | 'openalex' | 'semantic_scholar' | 'none' | 'api_unavailable';
+// library: matched an entry in the paper's verified source library (v2).
+export type MatchSource = 'rag' | 'openalex' | 'semantic_scholar' | 'crossref' | 'library' | 'none' | 'api_unavailable';
 
 export type ExtractionMethod = 'regex' | 'llm_assisted';
 

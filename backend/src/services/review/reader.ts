@@ -5,7 +5,7 @@ import type { ReviewConfig } from './config.js';
 import { addCost, addUsage, ZERO_COST, ZERO_USAGE, type Cost, type TokenUsage } from './pricing.js';
 import { buildReaderUser, READER_SYSTEM } from './prompts.js';
 import { mergeReaderNotes, parseReaderNotes, READER_NOTES_SCHEMA, type ReaderNotes } from './schema.js';
-import { planReaderInput, rankSources, type CountTokens, type ReaderStrategy } from './tokens.js';
+import { planReaderInput, rankSources, type CountTokens, type ReaderSource, type ReaderStrategy } from './tokens.js';
 
 const log = childLogger('review-reader');
 
@@ -36,13 +36,18 @@ export async function runReader(args: {
   logUsage?: boolean;
   /** Tests pass a fake; otherwise the API's token-count endpoint. */
   count?: CountTokens;
+  /** Sources already ranked and labelled (v2 papers cite by library key). */
+  ranked?: ReaderSource[];
+  /** Added to the reader's instructions (v2: how the paper cites). */
+  systemNote?: string;
 }): Promise<ReaderResult> {
   const { paper, cfg, meta } = args;
-  const ranked = rankSources(paper, args.sources);
+  const ranked = args.ranked ?? rankSources(paper, args.sources);
+  const system = args.systemNote ? `${READER_SYSTEM}\n\n${args.systemNote}` : READER_SYSTEM;
 
   let fullPromptTokens: number | null = null;
   const baseCount: CountTokens = args.count ?? ((part, sources) =>
-    countPromptTokens({ model: cfg.readerModel, system: READER_SYSTEM, user: buildReaderUser(part, sources), schema: READER_NOTES_SCHEMA, retryAttempts: cfg.retryAttempts }));
+    countPromptTokens({ model: cfg.readerModel, system, user: buildReaderUser(part, sources), schema: READER_NOTES_SCHEMA, retryAttempts: cfg.retryAttempts }));
   const count: CountTokens = async (part, sources) => {
     const n = await baseCount(part, sources);
     if (fullPromptTokens === null) fullPromptTokens = n;
@@ -65,7 +70,7 @@ export async function runReader(args: {
     try {
       const res = await callStructured({
         model: cfg.readerModel,
-        system: READER_SYSTEM,
+        system,
         user: buildReaderUser(chunk.text, chunk.sources, chunk),
         schema: READER_NOTES_SCHEMA,
         maxTokens: cfg.readerMaxTokens,

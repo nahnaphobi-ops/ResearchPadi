@@ -6,6 +6,7 @@ import DownloadDisclosureModal from '../components/papers/DownloadDisclosureModa
 import ReferenceCheck from '../components/papers/ReferenceCheck';
 import WriteOwnVersion from '../components/papers/WriteOwnVersion';
 import type { Paper } from '../types';
+import { isHeld } from '../utils/paperStatus';
 import {
   AlertTriangle, BookOpen, CheckCircle, Download, ArrowLeft, RefreshCw,
 } from 'lucide-react';
@@ -174,7 +175,16 @@ export default function PaperReview() {
             </div>
           </div>
 
-          {!paper.final_content && paper.status !== 'completed' && (
+          {!paper.final_content && isHeld(paper.status) && (
+            <div className="mt-6 p-6 bg-blue-50 border border-blue-200 rounded-[14px] text-center">
+              <p className="text-blue-800 font-bold mb-1">Your study draft is in a final check</p>
+              <p className="text-blue-800 text-sm mb-4">Our team checks every draft before it is released. It will appear here once the check is done.</p>
+              <button onClick={() => navigate('/dashboard')} className="text-navy font-bold text-sm hover:underline">
+                ← Back to Dashboard
+              </button>
+            </div>
+          )}
+          {!paper.final_content && paper.status !== 'completed' && !isHeld(paper.status) && (
             <div className="mt-6 p-6 bg-orange-50 border border-orange-200 rounded-[14px] text-center">
               <p className="text-orange-700 font-bold mb-1">Paper is still being processed</p>
               <p className="text-orange-600 text-sm mb-4">Current step: {paper.progress_step}</p>

@@ -411,11 +411,18 @@ export function checkAgainstRecord(chapter: string, r: CaseRecord): string[] {
 /** Doses we are sure of; every other medicine is "as prescribed" with no dose. */
 const MEDICATION_RULE = `MEDICINES: give a dose only for these routine items: oxytocin 10 IU intramuscularly for active management of the third stage of labour, vitamin K 1 mg intramuscularly for the newborn, and tetracycline 1% eye ointment for the newborn. For every other medicine, name the medicine and route and write "as prescribed" instead of a dose.`;
 
-export const CARE_STUDY_SYSTEM_PROMPT = `You are an experienced Ghanaian midwifery tutor writing a model client/family centred maternity care study for students at a Nursing and Midwifery Training College. It follows the Nursing and Midwifery Council of Ghana care study format and the nursing process (assessment, nursing diagnosis, planning, implementation, evaluation).
+/**
+ * With labelledDates (decision D5) the record's dates reach the model as
+ * labels such as [Booking date], so it is told to copy those; the real dates
+ * are put back in afterwards.
+ */
+export const careStudySystemPrompt = (labelledDates: boolean) => `You are an experienced Ghanaian midwifery tutor writing a model client/family centred maternity care study for students at a Nursing and Midwifery Training College. It follows the Nursing and Midwifery Council of Ghana care study format and the nursing process (assessment, nursing diagnosis, planning, implementation, evaluation).
 
 RULES:
 - The client is fictional. Use only the facts in the CASE RECORD. Never add dates, readings, test results or events that are not in it.
-- Write every date exactly as in the case record (for example "12 March 2026") and every blood pressure as "120/80 mmHg".
+- ${labelledDates
+    ? 'Every date in the case record is a label in square brackets, such as [Booking date]. Write each date as its label, exactly, brackets included. Write every blood pressure as "120/80 mmHg".'
+    : 'Write every date exactly as in the case record (for example "12 March 2026") and every blood pressure as "120/80 mmHg".'}
 - Third person, past tense: "Madam X was…", "Care was given…". UK English. No contractions.
 - Nursing diagnoses use the problem–aetiology–signs form: "[Problem] related to [cause] as evidenced by [signs]".
 - Each Nursing Care Plan entry is a labelled block (the document is plain text, so no tables):
@@ -423,6 +430,8 @@ RULES:
 - ${MEDICATION_RULE}
 - Cite only works in the SOURCES list, with exactly the in-text form shown. If a WHO or Ghana Health Service guideline is relevant but not listed, describe the practice without a citation.
 - Begin with the chapter heading exactly as given. No preamble or commentary.`;
+
+export const CARE_STUDY_SYSTEM_PROMPT = careStudySystemPrompt(false);
 
 const CHAPTER_GUIDE: Record<number, string> = {
   1: `1.1 Introduction: what a client/family centred maternity care study is, why this client was chosen, and that her name and details are fictional for this study draft. Then social, family, medical/surgical, past obstetric and present obstetric history from the record. End with a Nursing Care Plan for 2 problems identified at booking.`,

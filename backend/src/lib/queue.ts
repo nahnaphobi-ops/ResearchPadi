@@ -31,6 +31,9 @@ export let embeddingQueue: Queue | null = null;
 // AI review of finished papers. Its own queue, so a failed review never reaches
 // the paper worker's failure handler (which refunds the fee).
 export let reviewQueue: Queue | null = null;
+// v2 papers: builds each paper's verified source library before drafting. Its
+// own queue, so its concurrency and API use are capped apart from drafting.
+export let citationsQueue: Queue | null = null;
 
 export async function initQueues(): Promise<void> {
   if (!(await redisSupportsBullmq())) return;
@@ -38,6 +41,7 @@ export async function initQueues(): Promise<void> {
   researchQueue = createQueue('research');
   embeddingQueue = createQueue('embeddings');
   reviewQueue = createQueue('reviews');
+  citationsQueue = createQueue('citations');
 }
 
 export function setupQueueEvents() {

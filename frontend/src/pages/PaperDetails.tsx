@@ -9,6 +9,7 @@ import WriteOwnVersion from '../components/papers/WriteOwnVersion';
 import ReviewRequestDialog from '../components/reviews/ReviewRequestDialog';
 import { ArrowLeft, BookOpen, Download, FileSearch, GraduationCap } from 'lucide-react';
 import type { Paper } from '../types';
+import { isGenerating, isHeld } from '../utils/paperStatus';
 
 export default function PaperDetails() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +29,7 @@ export default function PaperDetails() {
   }, [id]);
 
   // Keep the status fresh while the paper is still generating.
-  const inProgress = !!paper && paper.status !== 'completed' && paper.status !== 'failed';
+  const inProgress = !!paper && isGenerating(paper.status);
   useEffect(() => {
     if (!id || !inProgress) return;
     const interval = setInterval(() => {
@@ -99,6 +100,14 @@ export default function PaperDetails() {
           <div className="mb-6 p-4 rounded-xl bg-orange-50 border border-orange-200 text-sm">
             <p className="font-bold text-orange-700">Your study draft is being written</p>
             <p className="text-orange-700">{paper.progress_step || 'Working on it'} · this page updates automatically.</p>
+          </div>
+        )}
+        {isHeld(paper.status) && (
+          <div className="mb-6 p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm">
+            <p className="font-bold text-blue-800">Your study draft is written and in a final check</p>
+            <p className="text-blue-800">
+              Our team checks every draft before it is released. You can read and download it here once the check is done.
+            </p>
           </div>
         )}
         {paper.status === 'failed' && (

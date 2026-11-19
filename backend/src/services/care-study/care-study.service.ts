@@ -4,6 +4,8 @@ import type { Source } from '../citations/source.types.js';
 import { ensurePlaceholders, guardCitations, guardFigures, guardValues, type CareSource } from './guards.js';
 import { ruleChecks, type CheckIssue } from './checks.js';
 import { buildHelpPrompt, buildReviewPrompt, buildSectionPrompt, isWholeStudyRequest, rulesFor, systemPromptFor } from './prompts.js';
+import { findIdentifiers } from './privacy.js';
+import { createRedactor, redactionEnabled, withRedaction, type NamedDate, type Redactor } from './redaction.js';
 import {
   entriesText, isResearchProject, missingOptional, missingRequired, studyChecklist,
   type CareStudyTemplate, type SectionEntries, type TemplateSection,
@@ -36,6 +38,36 @@ export interface StudyContext {
   sourcesPending?: boolean;
   sections: Record<string, StudySection | undefined>;
 }
+
+const iso = (d: { year: number; month: number; day: number }) =>
+  `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+
+/**
+ * Decision D5 for this study: built from everything the student has written,
+ * so day 1 and every label are the same in each call. A date field such as
+ * "Last menstrual period (LMP)" keeps its meaning as [LMP].
+ */
+export function studyRedactor(ctx: StudyContext): Redactor {
+  const corpus: string[] = [ctx.focus];
+  const namedDates: NamedDate[] = [];
+  for (const s of ctx.template.sections) {
+    const row = ctx.sections[s.key];
+    const notes = entriesText(s, row?.entries);
+    if (notes) corpus.push(notes);
+    if (row?.draft) corpus.push(row.draft);
+    for (const f of s.fields ?? []) {
+      const value = row?.entries?.fields?.[f.key];
+      if (f.type !== 'date' || typeof value !== 'string') continue;
+      const date = findIdentifiers(value).find((x) => x.kind === 'date' && x.date?.year != null)?.date;
+      if (date) namedDates.push({ date: iso(date as { year: number; month: number; day: number }), label: f.label.match(/\(([A-Z]{2,6})\)/)?.[1] ?? f.label });
+    }
+  }
+  return createRedactor({ corpus, namedDates });
+}
+
+/** Every model call for a study goes through here: it sees labels, never the client's dates, facility or ward. */
+const privately = (ctx: StudyContext, generate: Generate): Generate =>
+  (redactionEnabled() ? withRedaction(generate, studyRedactor(ctx)) : generate);
 
 /** How many sources to count when deciding what is still missing. */
 const sourceCountFor = (ctx: StudyContext) => (ctx.sourcesPending ? Math.max(ctx.sources.length, 1) : ctx.sources.length);
@@ -117,7 +149,7 @@ export async function draftSection(ctx: StudyContext, section: TemplateSection, 
 
   // Most sections are sized by what the student entered; theory sections have a target in the template.
   const words = section.word_target ?? Math.min(3000, 400 + ownFacts.split(/\s+/).length * 3);
-  const raw = (await generate(prompt, { tier: 'drafting', maxTokens: tokensForWords(words), action: 'care-study-draft' })).trim();
+  const raw = (await privately(ctx, generate)(prompt, { tier: 'drafting', maxTokens: tokensForWords(words), action: 'care-study-draft' })).trim();
 
   // Values must come from this student's own notes (anywhere in the study, never trimmed).
   // Theory-only sections explain reference values from the sources, so they are left as written.
@@ -159,7 +191,7 @@ export async function help(ctx: StudyContext, question: string, generate: Genera
       checklist,
     };
   }
-  const message = await generate(buildHelpPrompt({ template: ctx.template, question: question.slice(0, 2000), checklist: checklistText(ctx) }), {
+  const message = await privately(ctx, generate)(buildHelpPrompt({ template: ctx.template, question: question.slice(0, 2000), checklist: checklistText(ctx) }), {
     tier: 'light', maxTokens: 600, action: 'care-study-help',
   });
   return { kind: 'answer', message: message.trim() };
@@ -202,7 +234,7 @@ export async function checkWork(ctx: StudyContext, generate: Generate): Promise<
   const text = studyText(ctx);
   if (!text) return issues;
   try {
-    const raw = await generate(buildReviewPrompt({ template: ctx.template, studyText: text }), {
+    const raw = await privately(ctx, generate)(buildReviewPrompt({ template: ctx.template, studyText: text }), {
       tier: 'light', maxTokens: 1500, action: 'care-study-check',
     });
     issues.push(...parseReview(raw, new Set(ctx.template.sections.map((s) => s.key))));
