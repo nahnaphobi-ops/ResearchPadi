@@ -75,7 +75,7 @@ test('Word: sandboxed, with the reference document and a table of contents', asy
   assert.match(ref, /assets[\\/]reference\.docx$/);
   assert.ok(existsSync(ref), 'the reference document ships with the code');
   assert.deepEqual(write.args.slice(-2), ['-o', '-']);
-  assert.equal(JSON.parse(write.input).meta['abstract-title'].c, 'STUDY DRAFT · WRITTEN BY AI');
+  assert.equal(JSON.parse(write.input).meta['abstract-title'], undefined, 'no notice box');
 });
 
 test('PDF: Pandoc writes Typst with our template, then Typst compiles inside an empty folder that is removed', async () => {

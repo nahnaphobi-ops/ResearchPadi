@@ -37,7 +37,8 @@ Work through these in order. Each item says who does it and how to check it work
    - sign in by SMS code; a wrong code five times asks for a new code;
    - top up GHS 1 and see it in the wallet with its reference;
    - order a research Study Draft (the checkbox is required) and a Maternity Care Study; both finish, show the
-     reference check, and download a .docx marked "AI-generated study draft" on every page;
+     reference check, and download a .docx that opens with the title and shows no AI notice (its file
+     details still say "AI-generated");
    - press "Write your own version": the Workspace opens with headings only, the Draft & coach panel, and the
      own-words check;
    - Premium: select text → Feedback / Explain; type "/" → Write from my sources; Sources panel → From library.

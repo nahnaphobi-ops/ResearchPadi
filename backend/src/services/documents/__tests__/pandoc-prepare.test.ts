@@ -90,18 +90,13 @@ test('the Word document gets only our metadata, as plain strings', () => {
   assert.equal((out.meta.keywords as { t: string }).t, 'MetaList');
 });
 
-test('the Word notice box is the abstract block (under the title, above the contents); the closing statement ends the body', () => {
+test('the Word document shows no AI notice: no box above the title, no closing statement', () => {
   const out = docxDocument(doc([para(str('Body'))]), { title: 'Invented topic', provenance });
-  assert.deepEqual(out.meta['abstract-title'], { t: 'MetaString', c: 'STUDY DRAFT · WRITTEN BY AI' });
-  const notice = out.meta.abstract as { t: string; c: unknown[] };
-  assert.equal(notice.t, 'MetaBlocks');
-  assert.match(textOf(notice.c), /researched and written by artificial intelligence/);
-  assert.match(textOf(notice.c), /Draft ID test-123/);
-  assert.equal(textOf(out.blocks[0]), 'Body', 'the body starts with the paper');
-  const closingHeader = out.blocks.find((b) => (b as { t: string }).t === 'Header' && textOf(b) === 'About this study draft') as { c: [number, [string, string[]]] };
-  assert.ok(closingHeader);
-  assert.ok(closingHeader.c[1][1].includes('unlisted'));
-  assert.match(textOf(out.blocks.at(-1)), /Marked as AI-generated under EU AI Act Article 50/);
+  assert.equal(out.meta['abstract-title'], undefined);
+  assert.equal(out.meta.abstract, undefined);
+  assert.equal(out.blocks.length, 1, 'only the paper');
+  assert.equal(textOf(out.blocks[0]), 'Body');
+  assert.doesNotMatch(JSON.stringify(out), /STUDY DRAFT|About this study draft|EU AI Act Article 50 ·|Draft ID/);
 });
 
 test('reference entries are wrapped in the Bibliography style', () => {
@@ -118,12 +113,9 @@ test('reference entries are wrapped in the Bibliography style', () => {
   assert.doesNotMatch(JSON.stringify(out.blocks.slice(0, i)), /Bibliography/);
 });
 
-test('the Typst document carries the label text as metadata for the template', () => {
+test('the Typst document carries only the title as metadata, and no notice text', () => {
   const out = typstDocument(doc([para(str('Body'))], { abstract: { t: 'MetaString', c: 'x' } }), { title: 'Invented topic', provenance });
-  assert.equal(out.meta.abstract, undefined);
+  assert.deepEqual(Object.keys(out.meta), ['title']);
   assert.deepEqual(out.meta.title, { t: 'MetaString', c: 'Invented topic' });
-  for (const key of ['notice', 'draft-id', 'marked-line', 'header-text']) {
-    assert.equal((out.meta[key] as { t: string }).t, 'MetaString', key);
-  }
-  assert.equal(out.blocks.length, 1, 'the template adds the labels, not the body');
+  assert.equal(out.blocks.length, 1);
 });

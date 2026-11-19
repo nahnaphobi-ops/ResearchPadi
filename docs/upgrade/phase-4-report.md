@@ -9,6 +9,8 @@ Date: 19 November 2026. Branch: `feature/citation-agent`. Phases 1 to 3 are comm
 
 This phase has no model calls, no database change and no migration.
 
+> **Change, 19 November 2026 (after this report).** The owner surveyed students: 7 in 10 were put off by the AI notice and feared being flagged. Every export (built-in Word and PDF, Pandoc Word, Pandoc and Typst PDF) now opens with the paper's title and shows no AI notice: no amber box above the title, no header line on each page, no "About this study draft" at the end. The file's details still say the draft is AI-generated (subject, keywords, the provenance properties, and the PDF provenance keys). Where this report below mentions the notice box, the header line or the closing statement, that describes the earlier version.
+
 Your decisions applied:
 - **P1:** export the released text (`papers.final_content`, which is your edit when there is one), with no citeproc.
 - **P2:** the PDF is made with Typst.

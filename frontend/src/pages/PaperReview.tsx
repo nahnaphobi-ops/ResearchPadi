@@ -207,7 +207,7 @@ export default function PaperReview() {
               <li>Write your paper in your own words: "Write your own version" opens it in the Workspace with this draft and a coach beside you.</li>
             </ol>
             <p className="text-[11px] text-muted leading-relaxed mt-3">
-              Don't submit this draft, or parts of it, as your own work. Most universities treat that as misconduct, and the downloaded file is marked as AI-written on every page.
+              Don't submit this draft, or parts of it, as your own work. Most universities treat that as misconduct.
             </p>
           </div>
 

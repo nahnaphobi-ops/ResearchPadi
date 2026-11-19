@@ -1,13 +1,12 @@
-import {
-  STUDY_DRAFT_HEADER, STUDY_DRAFT_METADATA, STUDY_DRAFT_NOTICE, draftIdLine, markedLine, provenanceProperties, type DocxProvenance,
-} from '../docx.service.js';
+import { STUDY_DRAFT_METADATA, provenanceProperties, type DocxProvenance } from '../docx.service.js';
 
 /**
  * Changes to the Pandoc document (its JSON form) between reading the paper and
  * writing the file. The paper's own metadata is thrown away and replaced with
  * ours as plain strings (MetaString, which Pandoc does not read as Markdown),
- * images become their alt text, and the AI labels are added: for Word in the
- * document itself, for the PDF through the Typst template (assets/paper.typ).
+ * and images become their alt text. The page shows no AI notice; for Word the
+ * provenance goes into the file's details from here, for the PDF it is added
+ * after Typst (render.ts).
  */
 export interface PandocDoc {
   'pandoc-api-version': number[];
@@ -25,17 +24,6 @@ type Node = { t: string; c?: unknown };
 const NO_ATTR = ['', [], []];
 const metaString = (c: string) => ({ t: 'MetaString', c });
 const isNode = (v: unknown): v is Node => !!v && typeof v === 'object' && typeof (v as Node).t === 'string';
-
-/** Text as Pandoc inlines: words and spaces. */
-function words(text: string): unknown[] {
-  const out: unknown[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    if (out.length) out.push({ t: 'Space' });
-    out.push({ t: 'Str', c: word });
-  }
-  return out;
-}
-const para = (...inlines: unknown[]) => ({ t: 'Para', c: inlines });
 
 /**
  * Every image becomes its alt text. A paper has no images of its own (figures
@@ -69,12 +57,7 @@ function bibliographyStyle(blocks: unknown[]): unknown[] {
   return [...blocks.slice(0, start + 1), entries, ...blocks.slice(end)];
 }
 
-/**
- * The Word document. The notice box is Pandoc's abstract block, the one place
- * Pandoc writes between the title and the table of contents; the reference
- * document draws it as the amber box. The page header line is in the reference
- * document. The closing statement ends the body, left out of the contents.
- */
+/** The Word document: the title, the contents and the paper; the provenance goes into the file's details. */
 export function docxDocument(doc: PandocDoc, input: LabelInput): PandocDoc {
   const { provenance } = input;
   const meta: Record<string, unknown> = {
@@ -83,36 +66,22 @@ export function docxDocument(doc: PandocDoc, input: LabelInput): PandocDoc {
     subject: metaString(STUDY_DRAFT_METADATA.subject),
     description: metaString(STUDY_DRAFT_METADATA.description),
     keywords: { t: 'MetaList', c: STUDY_DRAFT_METADATA.keywords.split(/,\s*/).map(metaString) },
-    'abstract-title': metaString('STUDY DRAFT · WRITTEN BY AI'),
-    abstract: { t: 'MetaBlocks', c: [para(...words(STUDY_DRAFT_NOTICE)), para(...words(draftIdLine(provenance)))] },
   };
   // Any other string at the top level becomes a Word custom property.
   for (const { name, value } of provenanceProperties(provenance)) meta[name] = metaString(value);
 
-  const closing = [
-    { t: 'Header', c: [2, ['about-this-study-draft', ['unnumbered', 'unlisted'], []], words('About this study draft')] },
-    para({ t: 'Emph', c: words(STUDY_DRAFT_NOTICE) }),
-    para(...words(markedLine(provenance))),
-  ];
   return {
     'pandoc-api-version': doc['pandoc-api-version'],
     meta,
-    blocks: [...bibliographyStyle(stripImages(doc.blocks)), ...closing],
+    blocks: bibliographyStyle(stripImages(doc.blocks)),
   };
 }
 
-/** The PDF document: the template (assets/paper.typ) places the labels from this metadata. */
+/** The PDF document: only the title, which the template (assets/paper.typ) prints above the paper. */
 export function typstDocument(doc: PandocDoc, input: LabelInput): PandocDoc {
-  const { provenance } = input;
   return {
     'pandoc-api-version': doc['pandoc-api-version'],
-    meta: {
-      title: metaString(input.title),
-      notice: metaString(STUDY_DRAFT_NOTICE),
-      'draft-id': metaString(draftIdLine(provenance)),
-      'marked-line': metaString(markedLine(provenance)),
-      'header-text': metaString(STUDY_DRAFT_HEADER),
-    },
+    meta: { title: metaString(input.title) },
     blocks: stripImages(doc.blocks),
   };
 }
