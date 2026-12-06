@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Eye, Link2, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
+import { Check, Copy, Eye, Link2, MessageSquare, PenLine, X } from 'lucide-react';
+import { LoadingRegion, Skeleton } from '../../loading/Skeleton';
 import { sharingService, shareUrl, type Share, type ShareRole } from '../../../services/sharingService';
 import { apiErrorMessage } from '../../../utils/apiError';
 
@@ -90,7 +91,7 @@ export default function ShareDialog({ sessionId, onClose, onLiveChange }: Props)
                   <span className="block text-sm font-semibold text-navy">New link: {r.label.toLowerCase()}</span>
                   <span className="block text-xs text-muted">{r.hint}</span>
                 </span>
-                {busy === r.role ? <Loader2 size={15} className="animate-spin text-muted" /> : <Link2 size={15} className="text-muted" />}
+                <Link2 size={15} className={busy === r.role ? 'text-brand animate-pulse' : 'text-muted'} />
               </button>
             ))}
           </div>
@@ -100,7 +101,10 @@ export default function ShareDialog({ sessionId, onClose, onLiveChange }: Props)
           <div>
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">Links that work now</p>
             {shares === null ? (
-              <p className="flex items-center gap-1.5 text-sm text-muted"><Loader2 size={14} className="animate-spin" /> Loading…</p>
+              <LoadingRegion label="Loading links" className="space-y-2">
+                <Skeleton className="h-10 w-full rounded-lg" />
+                <Skeleton className="h-10 w-full rounded-lg" />
+              </LoadingRegion>
             ) : shares.length === 0 ? (
               <p className="text-sm text-muted">No links yet.</p>
             ) : (

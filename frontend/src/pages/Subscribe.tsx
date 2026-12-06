@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiErrorMessage } from '../utils/apiError';
+import { PlanCardsSkeleton } from '../components/loading/PageSkeletons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { subscriptionService } from '../services/subscriptionService';
 import { paymentService } from '../services/paymentService';
@@ -59,7 +60,7 @@ export default function Subscribe() {
   if (fetching) {
     return (
       <AppShell>
-        <p className="text-center text-muted">Loading plans...</p>
+        <PlanCardsSkeleton />
       </AppShell>
     );
   }

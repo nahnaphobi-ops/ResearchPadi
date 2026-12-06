@@ -5,7 +5,7 @@
  * Every log line at error or fatal level becomes an event (see the hook in logger.ts), so the
  * existing log.error calls are reported without touching them. Log objects can hold phone
  * numbers or paper text, so only the fields in SAFE_FIELDS leave the server, and anything that
- * looks like a Ghanaian phone number is masked.
+ * looks like a Ghanaian phone number or an email address is masked.
  */
 
 type SentryModule = typeof import('@sentry/node');
@@ -13,6 +13,8 @@ type SentryModule = typeof import('@sentry/node');
 const SAFE_FIELDS = ['err', 'stack', 'jobId', 'paperId', 'runId', 'method', 'url', 'status', 'statusCode', 'source'] as const;
 const MAX_FIELD_LENGTH = 2000;
 const PHONE = /(\+?233|\b0)\d{9}\b/g;
+// Database errors quote the row that clashed, email included.
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
 
 let sentry: SentryModule | null = null;
 
@@ -24,7 +26,7 @@ export interface TrackedEvent {
 }
 
 function clean(value: string): string {
-  return value.replace(PHONE, '[phone]').slice(0, MAX_FIELD_LENGTH);
+  return value.replace(PHONE, '[phone]').replace(EMAIL, '[email]').slice(0, MAX_FIELD_LENGTH);
 }
 
 /** Turn the arguments of one pino log call into what is sent. Pure, so it can be tested. */

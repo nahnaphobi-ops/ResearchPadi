@@ -1,5 +1,5 @@
 import { supabase } from '../../db/supabase.js';
-import { generateEmbedding } from './embedder.service.js';
+import { embedStudentText } from './embedder.service.js';
 import { CONFIG } from '../../config/index.js';
 import { cacheGet, CACHE_TTL } from '../../lib/cache.js';
 import { childLogger } from '../../lib/logger.js';
@@ -30,21 +30,30 @@ export interface SearchOptions {
   field?: string;
   institution?: string;
   yearFrom?: number;
+  /**
+   * Keyword ranking only: the query is never sent to the embedding provider.
+   * Care study searches use this (decision D1: nothing from a care study goes
+   * to an AI provider other than Anthropic).
+   */
+  keywordOnly?: boolean;
 }
 
 /**
  * Hybrid search over the Ghanaian knowledge base (see search_knowledge in the
  * 20261010010000 migration). Keyword ranking always runs; vector similarity is
- * fused in when an embedding provider is configured.
+ * fused in when an embedding provider is configured and keywordOnly is not set.
  */
 export async function searchKnowledge(query: string, opts: SearchOptions = {}): Promise<KnowledgeHit[]> {
   const text = query.replace(/\s+/g, ' ').trim().slice(0, 500);
   if (!text) return [];
   const limit = Math.min(Math.max(opts.limit ?? CONFIG.RAG.TOP_K, 1), 50);
-  const cacheKey = `rag2:${limit}:${opts.field ?? ''}:${opts.institution ?? ''}:${opts.yearFrom ?? ''}:${text.toLowerCase()}`;
+  const mode = opts.keywordOnly ? 'kw' : 'hy';
+  const cacheKey = `rag2:${mode}:${limit}:${opts.field ?? ''}:${opts.institution ?? ''}:${opts.yearFrom ?? ''}:${text.toLowerCase()}`;
 
   return cacheGet(cacheKey, CACHE_TTL.RAG_SEARCH, async () => {
-    const embedding = await generateEmbedding(text.slice(0, 2000));
+    // search_knowledge falls back to keyword ranking when p_embedding is NULL.
+    // Queries come from students (topics, sentences, search terms): embedStudentText.
+    const embedding = opts.keywordOnly ? null : await embedStudentText(text.slice(0, 2000));
     const { data, error } = await supabase.rpc('search_knowledge', {
       p_query: text,
       p_embedding: embedding,

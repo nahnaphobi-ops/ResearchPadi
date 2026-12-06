@@ -6,6 +6,10 @@ import DownloadDisclosureModal from '../components/papers/DownloadDisclosureModa
 import ReferenceCheck from '../components/papers/ReferenceCheck';
 import WriteOwnVersion from '../components/papers/WriteOwnVersion';
 import type { Paper } from '../types';
+import { isGenerating, isHeld } from '../utils/paperStatus';
+import ShimmerText from '../components/loading/ShimmerText';
+import ThinkingStatus from '../components/loading/ThinkingStatus';
+import { PaperReviewSkeleton } from '../components/loading/PageSkeletons';
 import {
   AlertTriangle, BookOpen, CheckCircle, Download, ArrowLeft, RefreshCw,
 } from 'lucide-react';
@@ -63,16 +67,7 @@ export default function PaperReview() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-navy-mist">
-        <div className="text-center text-muted">
-          <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-navy rounded-full animate-spin" />
-          Loading paper...
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PaperReviewSkeleton />;
 
   if (!paper) {
     return (
@@ -116,8 +111,8 @@ export default function PaperReview() {
                 title="One extra supervisor review is included with each paper"
                 className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-[10px] font-bold text-xs transition border border-white/20 disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                <RefreshCw size={13} className={supervising ? 'animate-spin' : ''} />
-                {supervising ? 'Running Supervisor...' : 'AI Supervisor Review'}
+                <RefreshCw size={13} aria-hidden />
+                <ShimmerText tone="light" active={supervising}>{supervising ? 'Running Supervisor…' : 'AI Supervisor Review'}</ShimmerText>
               </button>
             )}
             {supervised && (
@@ -174,10 +169,21 @@ export default function PaperReview() {
             </div>
           </div>
 
-          {!paper.final_content && paper.status !== 'completed' && (
-            <div className="mt-6 p-6 bg-orange-50 border border-orange-200 rounded-[14px] text-center">
-              <p className="text-orange-700 font-bold mb-1">Paper is still being processed</p>
-              <p className="text-orange-600 text-sm mb-4">Current step: {paper.progress_step}</p>
+          {!paper.final_content && isHeld(paper.status) && (
+            <div className="mt-6 p-6 bg-blue-50 border border-blue-200 rounded-[14px] text-center">
+              <p className="text-blue-800 font-bold mb-1">Your study draft is in a final check</p>
+              <p className="text-blue-800 text-sm mb-4">Our team checks every draft before it is released. It will appear here once the check is done.</p>
+              <button onClick={() => navigate('/dashboard')} className="text-navy font-bold text-sm hover:underline">
+                ← Back to Dashboard
+              </button>
+            </div>
+          )}
+          {!paper.final_content && paper.status !== 'completed' && !isHeld(paper.status) && (
+            <div className="mt-6 p-6 bg-brand-mist border border-brand-soft rounded-[14px] text-center">
+              <p className="text-navy font-bold mb-3">Paper is still being processed</p>
+              {isGenerating(paper.status)
+                ? <div className="mb-4"><ThinkingStatus step={paper.progress_step} since={paper.created_at} className="inline-block text-left" /></div>
+                : <p className="text-muted text-sm mb-4">Current step: {paper.progress_step}</p>}
               <button onClick={() => navigate('/dashboard')} className="text-navy font-bold text-sm hover:underline">
                 ← Back to Dashboard
               </button>
@@ -201,7 +207,7 @@ export default function PaperReview() {
               <li>Write your paper in your own words: "Write your own version" opens it in the Workspace with this draft and a coach beside you.</li>
             </ol>
             <p className="text-[11px] text-muted leading-relaxed mt-3">
-              Don't submit this draft, or parts of it, as your own work. Most universities treat that as misconduct, and the downloaded file is marked as AI-written on every page.
+              Don't submit this draft, or parts of it, as your own work. Most universities treat that as misconduct.
             </p>
           </div>
 

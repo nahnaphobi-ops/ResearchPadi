@@ -1,0 +1,81 @@
+name: CI
+
+# The checks Render waits for before it deploys main (render.yaml: autoDeployTrigger: checksPass).
+# Also runs on every pull request, so a broken branch shows red before it is merged.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (typecheck, build, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Same major version as the Render image (Dockerfile.render).
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+
+  render-image:
+    name: Render image (build, Pandoc, Typst, fonts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # The same image Render builds (render.yaml: dockerfilePath). A broken Pandoc or Typst
+      # download, checksum or path fails here instead of in the Render deploy.
+      - run: docker build -f Dockerfile.render -t researchpadi-backend:ci .
+      # The binaries run in the final image, Liberation Serif is installed, and Typst compiles
+      # a PDF with ɛ and ɔ in it from inside the image, as the app user.
+      - name: Check the export tools in the image
+        run: |
+          docker run --rm --entrypoint sh researchpadi-backend:ci -c '
+            set -e
+            pandoc --version | head -1
+            typst --version
+            ls /usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf
+            cd /tmp
+            printf "#set text(font: \"Liberation Serif\")\nƐ ɛ Ɔ ɔ: Kwame Nkrumah, Ɔdɔ.\n" > fonts.typ
+            typst compile --font-path /usr/share/fonts fonts.typ fonts.pdf 2>&1 | tee typst.log
+            test -s fonts.pdf
+            ! grep -qi "unknown font family" typst.log
+          '
+
+  frontend:
+    name: Frontend (build, lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Same peer-dependency setting as Vercel's install (frontend/vercel.json).
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm run build
+      - run: npm run lint

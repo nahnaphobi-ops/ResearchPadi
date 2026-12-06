@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RowListSkeleton } from '../components/loading/PageSkeletons';
 import { Check, Clock, FileText, GraduationCap } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import { apiErrorMessage } from '../utils/apiError';
@@ -38,7 +39,7 @@ export default function Reviews() {
       </p>
 
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-      {requests === null && !error && <p className="text-muted">Loading…</p>}
+      {requests === null && !error && <RowListSkeleton label="Loading your reviews" />}
       {requests?.length === 0 && (
         <div className="rounded-2xl border border-rule bg-white p-8 text-center">
           <GraduationCap className="mx-auto mb-3 text-brand" size={32} />

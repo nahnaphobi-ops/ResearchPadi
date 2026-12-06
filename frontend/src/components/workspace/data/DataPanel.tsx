@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { BarChart3, FileSpreadsheet, Loader2, Plus, Upload } from 'lucide-react';
+import { BarChart3, FileSpreadsheet, Plus, Upload } from 'lucide-react';
+import ThinkingStatus from '../../loading/ThinkingStatus';
 import { dataService, type Analysis, type AnalysisKind, type ColumnInfo, type Dataset } from '../../../services/dataService';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { barChartSvg, svgToPng } from './charts';
@@ -185,7 +186,7 @@ export default function DataPanel({ editor, sessionId }: Props) {
         </>
       )}
 
-      {busy && <p className="flex items-center gap-1.5 text-[#605e5c]"><Loader2 size={13} className="animate-spin" /> {busy}</p>}
+      {busy && <ThinkingStatus size="sm" step={busy} />}
       {error && <p role="alert" className="text-[#a4262c]">{error}</p>}
 
       {table && result && (

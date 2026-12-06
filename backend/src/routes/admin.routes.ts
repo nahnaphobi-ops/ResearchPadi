@@ -4,6 +4,7 @@ import { requireAdmin } from '../middleware/admin.middleware.js';
 import * as reviews from '../controllers/reviews.controller.js';
 import * as aiReview from '../controllers/ai-review.controller.js';
 import * as reviewerApplications from '../controllers/reviewer-applications.controller.js';
+import * as finalCheck from '../controllers/final-check.controller.js';
 
 const router = Router();
 
@@ -24,6 +25,15 @@ router.get('/subscriptions', requireAdmin, adminController.getSubscriptions);
 // Papers
 router.get('/papers', requireAdmin, adminController.getPapers);
 router.post('/papers/:id/review', requireAdmin, adminController.approvePaper);
+
+// Final check (v2 papers and flagged care studies wait here until an admin releases them)
+router.get('/final-check', requireAdmin, finalCheck.list);
+router.get('/final-check/:id', requireAdmin, finalCheck.detail);
+router.post('/final-check/:id/release', requireAdmin, finalCheck.release);
+router.put('/final-check/:id/content', requireAdmin, finalCheck.saveEdit);
+router.post('/final-check/:id/refund', requireAdmin, finalCheck.refund);
+router.post('/final-check/:id/retry', requireAdmin, finalCheck.retry);
+router.put('/final-check/:id/privacy-flags/:flagId', requireAdmin, finalCheck.resolveFlag);
 
 // AI review: re-run, or compare supervisor models on one paper
 router.post('/papers/:id/ai-review', requireAdmin, aiReview.adminStart);

@@ -6,6 +6,7 @@ import { authService } from './services/apiService';
 import ProtectedRoute from './components/ProtectedRoute';
 import ProtectedAdminRoute from './components/admin/ProtectedAdminRoute';
 import { dismissSplash } from './utils/splash';
+import { AppPageSkeleton } from './components/loading/PageSkeletons';
 
 // Lazy-loaded pages for code splitting
 const Landing = lazy(() => import('./pages/Landing'));
@@ -35,18 +36,11 @@ const AdminUsers = lazy(() => import('./pages/admin/Users'));
 const AdminTransactions = lazy(() => import('./pages/admin/Transactions'));
 const AdminSubscriptions = lazy(() => import('./pages/admin/Subscriptions'));
 const AdminPapers = lazy(() => import('./pages/admin/Papers'));
+const AdminFinalCheck = lazy(() => import('./pages/admin/FinalCheck'));
 const AdminWritingAssist = lazy(() => import('./pages/admin/WritingAssist'));
 const Terms = lazy(() => import('./pages/legal/Terms'));
 const Privacy = lazy(() => import('./pages/legal/Privacy'));
 const Refunds = lazy(() => import('./pages/legal/Refunds'));
-
-function LoadingSpinner() {
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-navy"></div>
-    </div>
-  );
-}
 
 /** Sits inside Suspense beside the routes, so it mounts only once the first page has loaded. */
 function SplashDismiss() {
@@ -69,7 +63,7 @@ function App() {
   useIdleLogout();
   return (
     <Router>
-      <Suspense fallback={<LoadingSpinner />}>
+      <Suspense fallback={<AppPageSkeleton />}>
         <SplashDismiss />
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -102,6 +96,7 @@ function App() {
           <Route path="/admin/transactions" element={<ProtectedAdminRoute><AdminTransactions /></ProtectedAdminRoute>} />
           <Route path="/admin/subscriptions" element={<ProtectedAdminRoute><AdminSubscriptions /></ProtectedAdminRoute>} />
           <Route path="/admin/papers" element={<ProtectedAdminRoute><AdminPapers /></ProtectedAdminRoute>} />
+          <Route path="/admin/final-check" element={<ProtectedAdminRoute><AdminFinalCheck /></ProtectedAdminRoute>} />
           <Route path="/admin/writing-assist" element={<ProtectedAdminRoute><AdminWritingAssist /></ProtectedAdminRoute>} />
           <Route path="/admin/reviews" element={<ProtectedAdminRoute><AdminReviews /></ProtectedAdminRoute>} />
           <Route path="*" element={<NotFound />} />

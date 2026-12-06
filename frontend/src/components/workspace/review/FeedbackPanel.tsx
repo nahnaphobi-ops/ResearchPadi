@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { ArrowLeft, Check, Clock, CornerDownRight, GraduationCap, Loader2, MessageSquare, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, CornerDownRight, GraduationCap, MessageSquare, X } from 'lucide-react';
+import { PanelSkeleton } from '../../loading/PageSkeletons';
 import { apiErrorMessage } from '../../../utils/apiError';
 import {
   reviewService, STATUS_LABEL, type ReviewComment, type ReviewDetail, type ReviewSummary,
@@ -151,7 +152,7 @@ export default function FeedbackPanel({ editor, sessionId, onRequestReview, refr
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
         {error && <p role="alert" className="text-[12px] text-[#a4262c]">{error}</p>}
-        {list === null && <p className="flex items-center gap-1.5 text-[12px] text-[#8a8886]"><Loader2 size={13} className="animate-spin" /> Loading…</p>}
+        {list === null && <PanelSkeleton label="Loading reviews" />}
         {list?.length === 0 && <p className="text-[12.5px] text-[#605e5c]">No reviews for this document yet.</p>}
         {list?.map((r) => (
           <div key={r.id} className="rounded-lg border border-[#e1dfdd] p-2.5">

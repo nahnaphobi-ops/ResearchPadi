@@ -14,6 +14,12 @@ test('a log call with fields and a message keeps the message and only the safe f
   assert.deepEqual(event.extra, { err: 'Wallet credit failed', jobId: 'job-1', statusCode: 502 });
 });
 
+test('email addresses are masked too, as database errors quote them', () => {
+  const event = eventFromLog([{ err: 'duplicate key: Key (email)=(ama.owusu+1@example.test) already exists' }, 'Sign-up failed for ama@example.test'], 50);
+  assert.equal(event.extra.err, 'duplicate key: Key (email)=([email]) already exists');
+  assert.equal(event.message, 'Sign-up failed for [email]');
+});
+
 test('phone numbers are masked wherever they appear', () => {
   const event = eventFromLog([{ err: 'No user for +233244123456 or 0201234567' }, 'Sign-in failed for 233244123456'], 50);
   assert.equal(event.extra.err, 'No user for [phone] or [phone]');

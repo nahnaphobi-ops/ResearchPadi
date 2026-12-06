@@ -1,4 +1,5 @@
 import adminApi from './adminApi';
+import type { FinalCheckDetail, FinalCheckPaper } from '../types/admin';
 
 export const adminService = {
   getOverview: async () => {
@@ -38,6 +39,43 @@ export const adminService = {
 
   getKnowledgeBase: async () => {
     const res = await adminApi.get('/admin/knowledge-base');
+    return res.data;
+  },
+
+  // Final check: v2 papers wait here until an admin releases them.
+  getFinalCheck: async (): Promise<{ papers: FinalCheckPaper[] }> => {
+    const res = await adminApi.get('/admin/final-check');
+    return res.data;
+  },
+
+  getFinalCheckDetail: async (id: string): Promise<FinalCheckDetail> => {
+    const res = await adminApi.get(`/admin/final-check/${id}`);
+    return res.data;
+  },
+
+  releasePaper: async (id: string) => {
+    const res = await adminApi.post(`/admin/final-check/${id}/release`);
+    return res.data;
+  },
+
+  saveFinalCheckEdit: async (id: string, content: string) => {
+    const res = await adminApi.put(`/admin/final-check/${id}/content`, { content });
+    return res.data;
+  },
+
+  refundHeldPaper: async (id: string): Promise<{ refund: 'refunded' | 'not_charged' }> => {
+    const res = await adminApi.post(`/admin/final-check/${id}/refund`);
+    return res.data;
+  },
+
+  retryHeldPaper: async (id: string) => {
+    const res = await adminApi.post(`/admin/final-check/${id}/retry`);
+    return res.data;
+  },
+
+  // A care study privacy flag: not a problem (cleared) or changed in the text (fixed).
+  resolvePrivacyFlag: async (id: string, flagId: string, status: 'cleared' | 'fixed') => {
+    const res = await adminApi.put(`/admin/final-check/${id}/privacy-flags/${flagId}`, { status });
     return res.data;
   },
 };

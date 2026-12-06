@@ -4,8 +4,6 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEditor, type JSONContent } from '@tiptap/react';
 import { workspaceService } from '../services/workspaceService';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
-import { exportToDocx } from '../utils/exportDocx';
-import { exportToLatex } from '../utils/exportLatex';
 import FormatCheckDialog from '../components/workspace/format/FormatCheckDialog';
 import { useAuthStore } from '../store/useAuthStore';
 import { WorkspaceHeader } from '../components/workspace/WorkspaceHeader';
@@ -24,6 +22,7 @@ import { useWorkspacePlan } from '../hooks/useWorkspacePlan';
 import ShareDialog from '../components/workspace/comments/ShareDialog';
 import VersionHistory from '../components/workspace/comments/VersionHistory';
 import { apiErrorCode } from '../utils/apiError';
+import { DocumentSkeleton } from '../components/loading/PageSkeletons';
 import { colorFor, editorKey, joinLive, leaveLive, liveExtensions, othersHere, seedWhenSynced, type Live, type LiveUser } from '../components/workspace/collab/live';
 
 const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -250,15 +249,20 @@ export default function WorkspaceEditor() {
     editor.chain().focus().insertContent(text).run();
   }, [editor]);
 
+  // The exporters (docx, jszip) load on the first export, not with the editor.
+  const exportFailed = useCallback(() => setError("Couldn't prepare the download. Check your connection and try again."), []);
+
   const handleExportDocx = useCallback(() => {
     if (!editor || !activeSession) return;
-    exportToDocx(editor.getHTML(), activeSession.title || 'Untitled');
-  }, [editor, activeSession]);
+    const html = editor.getHTML();
+    import('../utils/exportDocx').then((m) => m.exportToDocx(html, activeSession.title || 'Untitled')).catch(exportFailed);
+  }, [editor, activeSession, exportFailed]);
 
   const handleExportLatex = useCallback(() => {
     if (!editor || !activeSession) return;
-    void exportToLatex(editor.getHTML(), activeSession.title || 'Untitled');
-  }, [editor, activeSession]);
+    const html = editor.getHTML();
+    import('../utils/exportLatex').then((m) => m.exportToLatex(html, activeSession.title || 'Untitled')).catch(exportFailed);
+  }, [editor, activeSession, exportFailed]);
 
   const handleInsertToc = useCallback(() => {
     if (!editor) return;
@@ -313,12 +317,7 @@ export default function WorkspaceEditor() {
   }, []);
 
   if (!activeSession && !error) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f3f2f1]">
-        <div className="mx-auto mb-3 w-8 h-8 border-2 border-[#c8c6c4] border-t-[#2b579a] rounded-full animate-spin" />
-        <p className="text-[#605e5c] text-sm">Opening document…</p>
-      </div>
-    );
+    return <DocumentSkeleton office />;
   }
 
   const margins = MARGINS[settings.margins];

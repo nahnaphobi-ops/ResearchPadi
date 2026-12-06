@@ -28,7 +28,21 @@ export interface PaperPlan {
   findingThemes: string[];
   ghanaContext: { point: string; source?: string }[];
   argument: string;
+  /** v2 only: claims the paper will make that need a source; empty otherwise. */
+  claims: PlannedClaim[];
 }
+
+/** A claim the citation agent finds sources for before drafting. */
+export interface PlannedClaim {
+  /** c1, c2 ... in plan order. */
+  id: string;
+  section: string;
+  text: string;
+  /** Keywords for a scholarly database search. */
+  query: string;
+}
+
+const MAX_PLANNED_CLAIMS = 40;
 
 export interface PlanSource {
   key: string;   // "(Surname, Year)" as the chapters must cite it
@@ -48,6 +62,8 @@ export function buildPaperPlanPrompt(input: {
   researchQuestions?: string;
   sources: PlanSource[];
   webFindings?: string;
+  /** v2: also list the claims that need sources, for the citation agent. */
+  withClaims?: boolean;
 }): string {
   const studentQuestions = splitQuestions(input.researchQuestions);
   return `
@@ -87,11 +103,13 @@ Return ONLY a JSON object, no commentary, with exactly these fields:
   },
   "findingThemes": ["exactly ${FINDING_THEMES} short titles for Chapter 4, sections 4.3 to 4.5, following the research questions"],
   "ghanaContext": [{ "point": "a specific Ghanaian fact or figure the paper should use", "source": "(Surname, Year) from the list above, or empty if from the web research" }],
-  "argument": "3-4 sentences on how each chapter builds the case, from problem to conclusion"
+  "argument": "3-4 sentences on how each chapter builds the case, from problem to conclusion"${input.withClaims ? `,
+  "claims": [{ "section": "Chapter 1, 2 or 3", "text": "one factual claim the paper will make that needs a citation", "query": "4 to 10 keywords to find a scholarly source for it" }]` : ''}
 }
 
 sampleSize must be a whole number: 100 to 400 for a quantitative survey, 10 to 30 for qualitative interviews, the survey size for mixed methods.
-Give 4 to 8 ghanaContext points. Never invent statistics; if a figure is not in the sources or web research, describe the situation without a number.
+Give 4 to 8 ghanaContext points. Never invent statistics; if a figure is not in the sources or web research, describe the situation without a number.${input.withClaims ? `
+List 12 to 24 claims: the background facts, prior findings for each Chapter 2 theme, the framework, and the reasons for the method choices. Not the study's own findings: Chapter 4 reports the study's data, which needs no citation. Each claim is checked against real sources before writing, and claims no source supports are dropped or softened, so state each one plainly and specifically.` : ''}
 `.trim();
 }
 
@@ -155,7 +173,25 @@ export function parsePaperPlan(raw: string, studentQuestions: string[] = []): Pa
       .filter((g: { point: string }) => g.point)
       .slice(0, 8),
     argument: str(data.argument, 1200),
+    claims: parseClaims(data.claims),
   };
+}
+
+function parseClaims(value: unknown): PlannedClaim[] {
+  if (!Array.isArray(value)) return [];
+  const claims: PlannedClaim[] = [];
+  for (const c of value) {
+    const text = str((c as { text?: unknown })?.text, 400);
+    if (!text) continue;
+    claims.push({
+      id: `c${claims.length + 1}`,
+      section: str((c as { section?: unknown }).section, 60) || 'Chapter 2',
+      text,
+      query: str((c as { query?: unknown }).query, 160) || text,
+    });
+    if (claims.length >= MAX_PLANNED_CLAIMS) break;
+  }
+  return claims;
 }
 
 /** Keep the sample size whole and in a believable range for the design. */
@@ -197,10 +233,18 @@ export function formatPlan(plan: PaperPlan): string {
   ].filter(Boolean).join('\n');
 }
 
+/**
+ * Output budget for the plan. The v2 plan also lists 12 to 24 claims with a
+ * search each, which cut off at 3000 tokens in a live run, so it gets more room.
+ */
+export function planMaxTokens(input: { withClaims?: boolean }): number {
+  return input.withClaims ? 8000 : 3000;
+}
+
 /** Ask the model for a plan; null means "carry on without one". */
 export async function generatePaperPlan(input: Parameters<typeof buildPaperPlanPrompt>[0]): Promise<PaperPlan | null> {
   try {
-    const raw = await routeDrafting(buildPaperPlanPrompt(input), { action: 'paper-plan' }, { maxTokens: 3000 });
+    const raw = await routeDrafting(buildPaperPlanPrompt(input), { action: 'paper-plan' }, { maxTokens: planMaxTokens(input) });
     const plan = parsePaperPlan(raw, splitQuestions(input.researchQuestions));
     if (!plan) log.warn('Paper plan was not usable; drafting without one');
     return plan;

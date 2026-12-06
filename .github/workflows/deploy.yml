@@ -1,8 +1,8 @@
 name: Build, Test & Deploy (Production)
 
+# Manual only (Actions tab → Run workflow). Production runs on Render and Vercel, which
+# deploy main themselves once ci.yml passes; this Kubernetes pipeline is kept for later.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

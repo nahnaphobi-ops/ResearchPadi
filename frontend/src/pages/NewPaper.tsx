@@ -10,7 +10,7 @@ const services = [
     iconClass: 'bg-navy text-white',
     title: 'Study Draft',
     desc: 'Our AI researches and drafts a full paper from your topic, for you to study from and then rewrite in your own words.',
-    points: ['3,000–25,000 words, you choose', 'References checked, doubtful ones flagged', 'Clearly marked as AI-written'],
+    points: ['3,000–25,000 words, you choose', 'References checked, doubtful ones flagged', 'Word or PDF download'],
     price: 'GHS 250',
     priceNote: 'per draft, paid from your wallet',
     cta: 'Order a study draft',

@@ -61,6 +61,47 @@ button { cursor: pointer; }
 
 ::selection { background: var(--highlight); color: var(--ink); }
 
+/* ---- Loading states: skeleton blocks and shimmering status text (components/loading) ---- */
+
+.rp-skeleton {
+  background-color: #e3e8f2;
+  background-image: linear-gradient(90deg, #e3e8f2 0%, #e3e8f2 35%, #f3f5fa 50%, #e3e8f2 65%, #e3e8f2 100%);
+  background-size: 300% 100%;
+  animation: rp-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes rp-skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+
+/* Text with a light band sweeping across it, like Claude's "Musing…" status. */
+.rp-shimmer {
+  --shimmer-base: #6b7c93;
+  --shimmer-highlight: #d6e2ff;
+  color: transparent;
+  background-image: linear-gradient(90deg, var(--shimmer-base) 0%, var(--shimmer-base) 40%, var(--shimmer-highlight) 50%, var(--shimmer-base) 60%, var(--shimmer-base) 100%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: rp-shimmer-sweep 2.2s linear infinite;
+}
+.rp-shimmer-brand { --shimmer-base: #3b6eff; --shimmer-highlight: #c3d3ff; }
+.rp-shimmer-ink { --shimmer-base: #0e1b4d; --shimmer-highlight: #8fa6e8; }
+.rp-shimmer-office { --shimmer-base: #605e5c; --shimmer-highlight: #d2d0ce; }
+.rp-shimmer-light { --shimmer-base: #ffffff; --shimmer-highlight: #9db6ff; }
+
+@keyframes rp-shimmer-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-skeleton { animation: none; }
+  .rp-shimmer { animation: none; background-position: 100% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

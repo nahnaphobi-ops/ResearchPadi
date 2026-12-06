@@ -15,10 +15,17 @@ import { runCitationVerification } from '../services/citations/verify/citation-v
 import { writeCareStudy } from '../services/pipeline/care-study-writer.service.js';
 import type { CareStudyBrief } from '../services/pipeline/care-study.service.js';
 import { enqueueAutoReview } from '../services/review/review.service.js';
+import { persistVerification } from '../services/citations/verify/store.service.js';
+import { holdReasons } from '../services/pipeline-v2/final-check.js';
+import { draftingStarted, holdForFinalCheck, holdForPrivacy } from '../services/pipeline-v2/final-check.service.js';
+import { checkCareStudyPrivacy, privacyAgentEnabled, type PrivacyFlag } from '../services/care-study/privacy-agent.js';
+import { writeResearchPaperV2 } from '../services/pipeline-v2/research-paper.js';
+import { errorLabel } from '../services/pipeline-v2/steps.js';
+import { alertOps } from '../lib/alerts.js';
 
 const log = childLogger('paper-worker');
 
-interface PaperJobData {
+export interface PaperJobData {
   paperId: string;
   topic: string;
   course: string;
@@ -30,6 +37,8 @@ interface PaperJobData {
   research_questions?: string;
   document_type?: 'research' | 'care_study';
   care_study?: CareStudyBrief;
+  /** Set at submit from what was saved; v2 is the resumable, citation-first pipeline. */
+  pipeline_version?: 'v1' | 'v2';
 }
 
 async function updateProgress(paperId: string, step: string) {
@@ -126,8 +135,12 @@ async function writeResearchPaper(job: Job<PaperJobData>, d: PaperJobData) {
   return { content: assembleFullPaper(supervised, abstract, references), abstract };
 }
 
-/** Maternity care study: one checked case record, four chapters, references from what is cited. */
-async function writeCareStudyPaper(job: Job<PaperJobData>, d: PaperJobData, brief: CareStudyBrief) {
+/**
+ * Maternity care study: one checked case record, four chapters, references
+ * from what is cited. With PRIVACY_AGENT_ENABLED the finished text is checked
+ * for anything that could identify someone; flags hold it for a supervisor.
+ */
+async function writeCareStudyPaper(job: Job<PaperJobData>, d: PaperJobData, brief: CareStudyBrief): Promise<{ content: string; abstract: string; privacyFlags?: PrivacyFlag[] }> {
   const result = await writeCareStudy(brief, {
     institution: d.institution_name,
     onProgress: async (step, percent) => {
@@ -136,26 +149,69 @@ async function writeCareStudyPaper(job: Job<PaperJobData>, d: PaperJobData, brie
     },
   });
   await supabase.from('papers').update({ topic: result.title, sources_used: result.sources }).eq('id', d.paperId);
-  return { content: result.content, abstract: '' };
+  if (!privacyAgentEnabled()) return { content: result.content, abstract: '' };
+  await updateProgress(d.paperId, 'Checking privacy...');
+  const privacyFlags = await checkCareStudyPrivacy({ content: result.content, record: result.record, meta: { paperId: d.paperId } });
+  return { content: result.content, abstract: '', privacyFlags };
+}
+
+const isV2Research = (d: PaperJobData) => d.document_type !== 'care_study' && d.pipeline_version === 'v2';
+
+/**
+ * Decision D6: a v2 paper that fails after drafting began is held for the
+ * supervisor (retry or refund) rather than refunded. Before drafting, it is
+ * refunded as usual. If the hold cannot be saved, the refund goes ahead.
+ */
+async function holdAfterFailure(paperId: string): Promise<boolean> {
+  try {
+    if (!(await draftingStarted(paperId))) return false;
+    await holdForFinalCheck(paperId, holdReasons({ pipeline_failed: 1 }));
+    return true;
+  } catch (err) {
+    log.error({ paperId, err: errorLabel(err) }, 'Could not hold the failed paper for the final check; refunding instead');
+    return false;
+  }
 }
 
 async function runPipeline(job: Job<PaperJobData>) {
   const d = job.data;
-  log.info({ paperId: d.paperId, topic: d.topic, type: d.document_type ?? 'research' }, 'Starting paper pipeline');
+  // No topic: a care study's case focus can describe the client.
+  log.info({ paperId: d.paperId, type: d.document_type ?? 'research' }, 'Starting paper pipeline');
 
   try {
-    const { content: finalizedPaper, abstract } = d.document_type === 'care_study' && d.care_study
+    if (isV2Research(d)) {
+      const out = await writeResearchPaperV2(d, async (percent, step) => {
+        await job.updateProgress(percent);
+        await updateProgress(d.paperId, step);
+      });
+      // The library is built on the citations queue, which queues this job again when it is done.
+      if (out.waiting) return { paperId: d.paperId, status: 'waiting-for-sources' };
+
+      // Decision D2: every v2 paper waits for the supervisor's final check. Its
+      // versions are saved; final_content stays empty until an admin releases it.
+      await job.updateProgress(95);
+      if (out.verification) {
+        try {
+          await persistVerification(d.paperId, out.verification);
+        } catch (err) {
+          log.error({ paperId: d.paperId, err: errorLabel(err) }, 'Could not save the citation report; holding the paper anyway');
+        }
+      }
+      await holdForFinalCheck(d.paperId, out.reasons);
+      await job.updateProgress(100);
+      log.info({ paperId: d.paperId, reasons: out.reasons }, 'Paper held for the final check');
+      return { paperId: d.paperId, status: 'in_final_check' };
+    }
+
+    const { content: finalizedPaper, abstract, privacyFlags } = d.document_type === 'care_study' && d.care_study
       ? await writeCareStudyPaper(job, d, d.care_study)
-      : await writeResearchPaper(job, d);
+      : { ...(await writeResearchPaper(job, d)), privacyFlags: undefined };
 
     // Step 4.5: Citation verification (after supervision, before delivery)
     await job.updateProgress(92);
     await updateProgress(d.paperId, 'Verifying citations against real sources...');
     try {
-      const citationSummary = await runCitationVerification({
-        paperId: d.paperId,
-        fullContent: finalizedPaper,
-      });
+      const citationSummary = await runCitationVerification({ paperId: d.paperId, fullContent: finalizedPaper });
       // Delivered either way: the paper's citation_report lists the references
       // that couldn't be matched, and the student and admins see them flagged.
       if (citationSummary.policy.action === 'manual_review') {
@@ -168,6 +224,14 @@ async function runPipeline(job: Job<PaperJobData>) {
       // Verification must never block the pipeline. The paper shows its
       // references as unchecked (no citation_status) and the student is told.
       log.error({ paperId: d.paperId, err: cvErr.message }, 'Citation verification failed; continuing delivery');
+    }
+
+    // A care study the privacy check flagged waits for a supervisor; nothing reaches the student until then.
+    if (privacyFlags?.length) {
+      await holdForPrivacy(d.paperId, finalizedPaper, privacyFlags);
+      await job.updateProgress(100);
+      log.info({ paperId: d.paperId, flags: privacyFlags.length }, 'Care study held for the privacy check');
+      return { paperId: d.paperId, status: 'held_for_privacy' };
     }
 
     // Step 5: Finalize
@@ -194,6 +258,8 @@ async function runPipeline(job: Job<PaperJobData>) {
     const attempts = job.opts.attempts ?? 1;
     const finalAttempt = job.attemptsMade + 1 >= attempts;
     log.error({ paperId: d.paperId, err: error.message, attempt: job.attemptsMade + 1, attempts }, 'Pipeline failed');
+    if (finalAttempt) alertOps('paper_failed', { ids: { paper: d.paperId } });
+    if (finalAttempt && isV2Research(d) && (await holdAfterFailure(d.paperId))) throw error;
     // Students see a plain message; the real error stays in the logs.
     await supabase.from('papers').update(
       finalAttempt
@@ -227,6 +293,11 @@ export async function startPaperWorker(): Promise<Worker | null> {
     // Refund once the job has used up all of its retries.
     if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
     const paperId = job.data.paperId;
+    if (isV2Research(job.data)) {
+      // D6: failed after drafting began, so held for the supervisor, who retries or refunds it.
+      const { data } = await supabase.from('papers').select('status').eq('id', paperId).maybeSingle();
+      if (data?.status === 'in_final_check') return;
+    }
     const refund = await refundPaperFee(paperId);
     if (refund === 'refunded') {
       await supabase.from('papers').update({

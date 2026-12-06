@@ -129,7 +129,7 @@ app.get('/', (req, res) => {
   res.json({ message: 'ResearchPadi API is running' });
 });
 
-// Error handling
+// Error handling (errorHandler logs at error level, which reports to Sentry: lib/error-tracking.ts)
 app.use(errorHandler);
 
 export default app;

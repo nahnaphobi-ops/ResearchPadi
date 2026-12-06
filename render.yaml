@@ -3,6 +3,8 @@
     name: researchpadi-backend
     runtime: docker
     branch: main
+    # Deploy a commit on main only after its GitHub checks (.github/workflows/ci.yml) pass.
+    autoDeployTrigger: checksPass
     # Starter = always-on (no 15-min sleep). Requires a Render payment method.
     # If billing isn't set up, change this back to "free" in the Dashboard.
     plan: starter
@@ -68,3 +70,8 @@
       # Error tracking. Paste the DSN from the Sentry project; leave unset to keep it off.
       - key: SENTRY_DSN
         sync: false
+      # Alert texts (lib/alerts.ts): comma-separated phones; empty uses ADMIN_PHONE.
+      - key: ALERT_PHONES
+        sync: false
+      - key: ALERT_SMS_ENABLED
+        value: "true"

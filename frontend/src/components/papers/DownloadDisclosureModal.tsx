@@ -9,9 +9,9 @@ interface DownloadDisclosureModalProps {
 }
 
 /**
- * Download a study draft as Word or PDF. Either file always says it was written
- * by AI (a notice at the top, a label on every page and in the file's
- * metadata), so the only choice is the format.
+ * Download a study draft as Word or PDF. The pages show the paper only; the
+ * file's details (metadata) record that it was written by AI. The only choice
+ * is the format.
  */
 export default function DownloadDisclosureModal({ paperId, topic, onClose }: DownloadDisclosureModalProps) {
   const [downloading, setDownloading] = useState<'docx' | 'pdf' | null>(null);
@@ -61,8 +61,7 @@ export default function DownloadDisclosureModal({ paperId, topic, onClose }: Dow
           {error && <div role="alert" className="p-3 text-sm text-red-700 bg-red-50 rounded-xl">{error}</div>}
 
           <p className="text-sm text-ink leading-relaxed">
-            Download it as a Word file or a PDF. Both are clearly marked as written by AI: a notice at the top, a label on
-            every page, and a note in the file's details.
+            Download it as a Word file or a PDF. The file's details record that it was written by AI.
           </p>
 
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-4">

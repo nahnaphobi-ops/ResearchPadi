@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFParse } from 'pdf-parse';
 import { extractPdf } from '../../notebook/extract.service.js';
-import { STUDY_DRAFT_HEADER, STUDY_DRAFT_METADATA, STUDY_DRAFT_NOTICE, markedLine, provenanceProperties } from '../docx.service.js';
+import { STUDY_DRAFT_METADATA, STUDY_DRAFT_NOTICE, provenanceProperties } from '../docx.service.js';
 import { generateStudyDraftPdf } from '../study-draft-pdf.service.js';
 import { inline } from '../pdf.service.js';
 
@@ -22,25 +22,23 @@ const content = [
   ...Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1}. Traders in Adum and Kejetia market were asked how they use mobile money for stock and savings.`),
 ].join('\n');
 
-test('the study draft PDF carries the same AI labels as the Word file', async () => {
+/** Any of the visible AI notices the drafts used to carry. */
+const VISIBLE_NOTICE = /STUDY DRAFT|WRITTEN BY AI|About this study draft|not for submission|Draft ID|EU AI Act/;
+
+test('the study draft PDF opens with the title and shows no AI notice; the file details still say it is AI-generated', async () => {
   const pdf = await generateStudyDraftPdf('Mobile Money and Small Businesses in Kumasi', content, provenance);
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   const text = flat(await extractPdf(pdf));
 
-  // The notice box above the title, then the title.
-  const box = text.indexOf('STUDY DRAFT · WRITTEN BY AI');
-  assert.ok(box >= 0 && box < text.indexOf('Mobile Money and Small Businesses in Kumasi'), 'notice box is not above the title');
-  assert.ok(text.includes(flat(STUDY_DRAFT_NOTICE)), 'notice text is missing');
-  assert.match(text, /Draft ID paper-42 · Generated 2026-10-23T12:00:00\.000Z/);
+  assert.ok(text.trimStart().startsWith('Mobile Money and Small Businesses in Kumasi'), 'the title comes first');
+  assert.doesNotMatch(text, VISIBLE_NOTICE);
+  assert.ok(!text.includes(flat(STUDY_DRAFT_NOTICE)), 'notice text is printed');
+  assert.ok(text.includes('Paragraph 60.'));
 
-  // The header on every page, and the closing statement at the end.
   const parser = new PDFParse({ data: new Uint8Array(pdf) });
   const { total, info } = await parser.getInfo() as unknown as { total: number; info: Record<string, any> };
   await parser.destroy();
   assert.ok(total > 1, 'expected several pages');
-  assert.equal(text.split(STUDY_DRAFT_HEADER).length - 1, total, 'the header is not on every page');
-  assert.ok(text.lastIndexOf('About this study draft') > text.indexOf('Paragraph 60.'));
-  assert.ok(text.includes(flat(markedLine(provenance))));
 
   // The file's details, as in the Word file.
   assert.equal(info.Title, 'Mobile Money and Small Businesses in Kumasi');

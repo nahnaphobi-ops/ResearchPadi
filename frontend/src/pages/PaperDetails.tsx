@@ -9,6 +9,9 @@ import WriteOwnVersion from '../components/papers/WriteOwnVersion';
 import ReviewRequestDialog from '../components/reviews/ReviewRequestDialog';
 import { ArrowLeft, BookOpen, Download, FileSearch, GraduationCap } from 'lucide-react';
 import type { Paper } from '../types';
+import { isGenerating, isHeld } from '../utils/paperStatus';
+import ThinkingStatus from '../components/loading/ThinkingStatus';
+import { PaperDetailsSkeleton } from '../components/loading/PageSkeletons';
 
 export default function PaperDetails() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +31,7 @@ export default function PaperDetails() {
   }, [id]);
 
   // Keep the status fresh while the paper is still generating.
-  const inProgress = !!paper && paper.status !== 'completed' && paper.status !== 'failed';
+  const inProgress = !!paper && isGenerating(paper.status);
   useEffect(() => {
     if (!id || !inProgress) return;
     const interval = setInterval(() => {
@@ -47,10 +50,8 @@ export default function PaperDetails() {
   if (loading) {
     return (
       <AppShell>
-        <div className="py-16 text-center text-muted">
-          <div className="mx-auto mb-3 w-8 h-8 border-2 border-rule border-t-brand rounded-full animate-spin" />
-          Loading paper details...
-        </div>
+        {backLink}
+        <PaperDetailsSkeleton />
       </AppShell>
     );
   }
@@ -96,9 +97,18 @@ export default function PaperDetails() {
         </dl>
 
         {inProgress && (
-          <div className="mb-6 p-4 rounded-xl bg-orange-50 border border-orange-200 text-sm">
-            <p className="font-bold text-orange-700">Your study draft is being written</p>
-            <p className="text-orange-700">{paper.progress_step || 'Working on it'} · this page updates automatically.</p>
+          <div className="mb-6 p-4 rounded-xl bg-brand-mist border border-brand-soft text-sm">
+            <p className="font-bold text-navy mb-2">Your study draft is being written</p>
+            <ThinkingStatus step={paper.progress_step} since={paper.created_at} />
+            <p className="mt-2 text-xs text-muted">This page updates automatically. You can leave it and come back.</p>
+          </div>
+        )}
+        {isHeld(paper.status) && (
+          <div className="mb-6 p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm">
+            <p className="font-bold text-blue-800">Your study draft is written and in a final check</p>
+            <p className="text-blue-800">
+              Our team checks every draft before it is released. You can read and download it here once the check is done.
+            </p>
           </div>
         )}
         {paper.status === 'failed' && (

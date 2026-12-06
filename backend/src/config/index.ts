@@ -2,6 +2,15 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+/**
+ * Anthropic only for now (decision D1): no student text, topic or patient
+ * detail goes to Perplexity unless PERPLEXITY_ENABLED=true. A key on its own
+ * does nothing. Read at call time, so every caller sees the same switch.
+ */
+export function perplexityKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.PERPLEXITY_ENABLED === 'true' && env.PERPLEXITY_API_KEY ? env.PERPLEXITY_API_KEY : undefined;
+}
+
 export const CONFIG = {
   PORT: parseInt(process.env.PORT || '5000', 10),
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -11,7 +20,6 @@ export const CONFIG = {
   REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  PERPLEXITY_API_KEY: process.env.PERPLEXITY_API_KEY,
   JWT_SECRET: process.env.JWT_SECRET || 'fallback-secret-for-dev-only',
   PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY,
   PRICING: {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, PenLine, X } from 'lucide-react';
+import { PenLine, X } from 'lucide-react';
+import ShimmerText from '../loading/ShimmerText';
 import { workspaceService } from '../../services/workspaceService';
 import { apiErrorMessage, apiErrorStatus } from '../../utils/apiError';
 
@@ -36,7 +37,8 @@ export default function WriteOwnVersion({ paperId, variant = 'light' }: { paperI
   return (
     <div className="relative inline-block">
       <button type="button" onClick={() => void open()} disabled={busy} className={button}>
-        {busy ? <Loader2 size={variant === 'dark' ? 13 : 16} className="animate-spin" /> : <PenLine size={variant === 'dark' ? 13 : 16} />} Write your own version
+        <PenLine size={variant === 'dark' ? 13 : 16} aria-hidden />
+        <ShimmerText active={busy} tone={variant === 'dark' ? 'ink' : 'light'}>Write your own version</ShimmerText>
       </button>
       {error && <p role="alert" className="mt-1 text-xs text-red-600 max-w-xs">{error}</p>}
       {needsPlan && (

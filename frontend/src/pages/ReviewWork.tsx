@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ReviewWorkSkeleton } from '../components/loading/PageSkeletons';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { ArrowLeft, Clock, CornerDownRight, MessageSquarePlus, Trash2 } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
@@ -146,7 +147,7 @@ export default function ReviewWork() {
   return (
     <AppShell wide>
       <Link to="/review-desk" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> Review desk</Link>
-      {!request ? <p className="mt-4 text-muted">Loading…</p> : (
+      {!request ? <ReviewWorkSkeleton label="Loading the request" /> : (
         <>
           <div className="mt-3 mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>

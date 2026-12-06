@@ -8,6 +8,7 @@ const adminLinks = [
   { path: '/admin/transactions', label: 'Transactions' },
   { path: '/admin/subscriptions', label: 'Subscriptions' },
   { path: '/admin/papers', label: 'Papers' },
+  { path: '/admin/final-check', label: 'Final check' },
   { path: '/admin/writing-assist', label: 'Writing Assist' },
   { path: '/admin/reviews', label: 'Reviews' },
 ];

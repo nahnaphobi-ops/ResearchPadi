@@ -21,19 +21,31 @@ function hitToExcerpt(hit: KnowledgeHit): GhanaExcerpt {
   return { source: toPaperSource(knowledgeHitToSource(hit)), excerpt: (hit.chunk_text || '').slice(0, 600) };
 }
 
-export const performResearch = async (topic: string) => {
+export interface ResearchOptions {
+  /** Perplexity web research (default on). Off for v2 papers and care studies (decision D1). */
+  webSearch?: boolean;
+  /** Semantic Scholar (default on). Off for v2 papers (decision D8). */
+  semanticScholar?: boolean;
+  /** Knowledge-base search by keywords only, never embedded (care studies, decision D1). */
+  keywordOnly?: boolean;
+}
+
+export const performResearch = async (topic: string, opts: ResearchOptions = {}) => {
+  const webSearch = opts.webSearch !== false;
+  const semantic = opts.semanticScholar !== false;
+  const flags = `${webSearch ? 'w' : '-'}${semantic ? 's' : '-'}${opts.keywordOnly ? 'k' : '-'}`;
   return cacheGet(
-    `research4:${topic.toLowerCase().trim().substring(0, 100)}`,
+    `research5:${flags}:${topic.toLowerCase().trim().substring(0, 100)}`,
     CACHE_TTL.CITATIONS_EXTERNAL,
     async () => {
       const [ghanaWorks, globalWorks, semanticResults, pubmedGhana, pubmedResults, perplexityData, ragHits, repositoryItems] = await Promise.all([
         searchOpenAlex(topic, { ghanaOnly: true, perPage: 10 }),
         searchOpenAlex(topic, { perPage: 10 }),
-        searchSemanticScholar(topic),
+        semantic ? searchSemanticScholar(topic) : Promise.resolve([]),
         searchEuropePmc(topic, { ghanaOnly: true, limit: 6 }),
         searchEuropePmc(topic, { limit: 10 }),
-        searchPerplexity(topic),
-        searchKnowledge(topic, { limit: 8 }),
+        webSearch ? searchPerplexity(topic) : Promise.resolve(null),
+        searchKnowledge(topic, { limit: 8, keywordOnly: opts.keywordOnly }),
         searchGhanaRepositories(topic, { perRepo: 3 }),
       ]);
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Eye, Loader2, MessageSquarePlus, PenLine } from 'lucide-react';
+import { Eye, MessageSquarePlus, PenLine } from 'lucide-react';
+import { DocumentSkeleton } from '../components/loading/PageSkeletons';
 import BrandLogo from '../components/common/BrandLogo';
 import { workspaceExtensions } from '../components/workspace/editorSetup';
 import { locateAnchor, occurrenceAt } from '../components/workspace/review/reviewMarks';
@@ -189,7 +190,7 @@ export default function SharedDocument() {
           <p className="mt-1 text-sm text-muted">Ask the writer for a new link.</p>
         </div>
       )}
-      {!shared && !error && <p className="mt-16 flex items-center justify-center gap-2 text-muted"><Loader2 size={16} className="animate-spin" /> Opening the document…</p>}
+      {!shared && !error && <DocumentSkeleton />}
 
       {shared && (
         <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 lg:flex-row lg:items-start">

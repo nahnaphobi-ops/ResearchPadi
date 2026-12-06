@@ -1,5 +1,6 @@
 import './config/runtime-env.js';
 import app, { ORIGINS } from './app.js';
+import { alertOps, sendAlert } from './lib/alerts.js';
 import { attachCollab, flushCollab } from './lib/collab.js';
 import { CONFIG } from './config/index.js';
 import { validateEnv } from './config/env.js';
@@ -7,6 +8,8 @@ import { logger } from './lib/logger.js';
 import { flushErrorTracking, initErrorTracking } from './lib/error-tracking.js';
 import { startPaperWorker, stopPaperWorker } from './workers/paper.worker.js';
 import { startReviewWorker, stopReviewWorker } from './workers/review.worker.js';
+import { startCitationsWorker, stopCitationsWorker } from './workers/citations.worker.js';
+import { startSpendAlerts, stopSpendAlerts } from './services/pipeline-v2/spend-alert.js';
 import { initQueues, setupQueueEvents } from './lib/queue.js';
 import { closeRedis } from './lib/redis.js';
 import { closePools } from './db/supabase.js';
@@ -14,6 +17,19 @@ import './jobs/harvest.job.js';
 import './jobs/keepalive.job.js';
 
 const log = logger.child({ module: 'index' });
+
+// Errors nothing caught. A rejected promise is logged (so reported to Sentry) and texted, and the
+// server keeps running. A thrown exception leaves the process in an unknown state, so
+// after the alert (at most 3 s) the process exits and Render starts it again.
+process.on('unhandledRejection', (reason) => {
+  log.error({ err: reason instanceof Error ? reason.message : String(reason) }, 'Unhandled promise rejection');
+  alertOps('server_error', { ids: { kind: 'rejection' } });
+});
+process.on('uncaughtException', (err) => {
+  log.fatal({ err: err.message, stack: err.stack }, 'Uncaught exception');
+  const alerted = Promise.race([sendAlert('server_error', { ids: { kind: 'exception' } }), new Promise((r) => setTimeout(r, 3000))]);
+  void alerted.then(() => flushErrorTracking(2000)).finally(() => process.exit(1));
+});
 
 async function bootstrap() {
   // First, so a failed start is reported too.
@@ -43,6 +59,8 @@ async function bootstrap() {
     setupQueueEvents();
     await startPaperWorker();
     await startReviewWorker();
+    await startCitationsWorker();
+    startSpendAlerts();
   }
 
   let server: ReturnType<typeof app.listen> | null = null;
@@ -59,6 +77,8 @@ async function bootstrap() {
     if (server) server.close();
     await stopPaperWorker();
     await stopReviewWorker();
+    await stopCitationsWorker();
+    stopSpendAlerts();
     await closeRedis();
     await closePools();
     await flushErrorTracking();

@@ -6,6 +6,7 @@ import { CONFIG } from '../config/index.js';
 import { childLogger } from '../lib/logger.js';
 import { verifyPaystackSignature, paystackAmountToGhs, paystackOutcome } from '../lib/paystack-signature.js';
 import { incrementWalletBalance } from '../lib/wallet.js';
+import { alertOps } from '../lib/alerts.js';
 
 const log = childLogger('payments');
 
@@ -66,6 +67,7 @@ async function creditPendingTransaction(reference: string, paidGhs: number, pays
       .eq('status', 'success');
     if (revertError) {
       log.error({ reference, err: revertError.message }, 'Wallet credit failed and the payment could not be reset — needs manual credit');
+      alertOps('payment_needs_manual_credit', { ids: { ref: reference } });
     } else {
       log.error({ reference }, 'Wallet credit failed; payment reset to pending for retry');
     }

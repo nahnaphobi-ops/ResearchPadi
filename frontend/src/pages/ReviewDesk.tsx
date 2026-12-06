@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { RowListSkeleton } from '../components/loading/PageSkeletons';
 import { Clock, GraduationCap } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import { apiErrorMessage, apiErrorStatus } from '../utils/apiError';
@@ -62,7 +63,7 @@ export default function ReviewDesk() {
         Comment and suggest; don't rewrite the student's work. You never see who the student is. Everything you open is logged.
       </p>
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-      {!data && !error && <p className="text-muted">Loading…</p>}
+      {!data && !error && <RowListSkeleton label="Loading the review desk" />}
 
       {data && (
         <div className="grid gap-8 lg:grid-cols-2">

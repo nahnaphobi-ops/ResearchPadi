@@ -10,6 +10,8 @@ export interface PaperSource {
   authors: string;
   author_surname?: string;
   year: number | null;
+  /** "a", "b"... when two cited works share author and year (APA 7): "2021a"; "-a" after n.d. */
+  year_suffix?: string;
   type?: string;
   venue?: string;
   volume?: string;

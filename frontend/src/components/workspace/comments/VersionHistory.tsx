@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { History, Loader2, RotateCcw, Save, X } from 'lucide-react';
+import { History, RotateCcw, Save, X } from 'lucide-react';
+import ShimmerText from '../../loading/ShimmerText';
+import { PanelSkeleton } from '../../loading/PageSkeletons';
 import { sharingService, type VersionSummary } from '../../../services/sharingService';
 import { apiErrorMessage } from '../../../utils/apiError';
 import { workspaceExtensions } from '../editorSetup';
@@ -110,11 +112,11 @@ export default function VersionHistory({ sessionId, onBeforeChange, onRestored, 
             <div className="space-y-1.5 border-b border-rule p-3">
               <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Name this version (optional)" aria-label="Version name" className="w-full rounded-md border border-[#c8c6c4] px-2 py-1.5 text-sm" />
               <button type="button" onClick={() => void saveNow()} disabled={busy !== ''} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
-                {busy === 'save' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save a version now
+                <Save size={14} aria-hidden /> <ShimmerText active={busy === 'save'} tone="light">Save a version now</ShimmerText>
               </button>
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto p-2">
-              {versions === null && <li className="p-2 text-sm text-muted">Loading…</li>}
+              {versions === null && <li><PanelSkeleton label="Loading the version history" /></li>}
               {versions?.length === 0 && <li className="p-2 text-sm text-muted">No versions yet. One is kept automatically every 15 minutes or so while you write.</li>}
               {versions?.map((v) => (
                 <li key={v.id}>
@@ -133,7 +135,7 @@ export default function VersionHistory({ sessionId, onBeforeChange, onRestored, 
                 <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 font-serif text-[15px] leading-relaxed word-doc"><EditorContent editor={preview} /></div>
                 <div className="flex justify-end gap-2 border-t border-rule px-4 py-3">
                   <button type="button" onClick={() => void restore()} disabled={busy !== ''} className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
-                    {busy === 'restore' ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore this version
+                    <RotateCcw size={14} aria-hidden /> <ShimmerText active={busy === 'restore'} tone="light">Restore this version</ShimmerText>
                   </button>
                 </div>
               </>

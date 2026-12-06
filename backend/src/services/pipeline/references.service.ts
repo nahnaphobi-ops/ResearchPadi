@@ -52,7 +52,8 @@ export function extractCitedKeys(text: string): CitedKey[] {
   return keys;
 }
 
-function sourceMatches(s: PaperSource, key: CitedKey): boolean {
+/** Whether an in-text citation names this source (same year; same surname, or same organisation). */
+export function sourceMatches(s: PaperSource, key: CitedKey): boolean {
   if ((s.year ?? null) !== key.year) return false;
   if (norm(paperSourceSurname(s)) === key.surname) return true;
   // Organisations: compare the whole first-author name.
@@ -103,7 +104,7 @@ const endWithPeriod = (s: string) => (/[.?!]$/.test(s.trim()) ? s.trim() : `${s.
 /** One APA 7 reference as plain text (the .docx has no italics). */
 export function formatApaReference(s: PaperSource): string {
   const authors = apaAuthors(s.authors);
-  const year = `(${s.year ?? 'n.d.'}).`;
+  const year = `(${s.year ?? 'n.d.'}${s.year_suffix ?? ''}).`;
   const title = endWithPeriod(`${s.title.replace(/\s+/g, ' ').trim()}${s.edition ? ` (${s.edition})` : ''}`);
   const link = s.doi ? ` https://doi.org/${s.doi}` : s.url ? ` ${s.url}` : '';
   const type = (s.type || (s.venue ? 'article' : 'other')).toLowerCase();

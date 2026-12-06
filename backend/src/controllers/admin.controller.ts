@@ -4,6 +4,7 @@ import { CONFIG } from '../config/index.js';
 import { childLogger } from '../lib/logger.js';
 import { auditLog, queryAuditLogs } from '../lib/audit.js';
 import { getUsageStats } from '../services/ai/gateway.service.js';
+import { perplexityKey } from '../config/index.js';
 import { sanitizeIlikeTerm, ilikeContains } from '../lib/postgrest-filter.js';
 import type { AdminRequest } from '../middleware/admin.middleware.js';
 
@@ -361,7 +362,7 @@ export async function getSystemMetrics(req: AdminRequest, res: Response) {
       aiProviders: {
         anthropic: !!process.env.ANTHROPIC_API_KEY,
         openai: !!process.env.OPENAI_API_KEY,
-        perplexity: !!process.env.PERPLEXITY_API_KEY,
+        perplexity: !!perplexityKey(),
       },
     });
   } catch (err: any) {

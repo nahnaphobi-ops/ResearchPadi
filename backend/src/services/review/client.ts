@@ -1,5 +1,5 @@
 import { childLogger } from '../../lib/logger.js';
-import { anthropicCountTokens, anthropicStructured, checkRateLimit, logUsage } from '../ai/gateway.service.js';
+import { anthropicCountTokens, anthropicStructured, logUsage, waitForModelSlot } from '../ai/gateway.service.js';
 import type { ModelTier } from '../ai/models.js';
 import type { Effort } from './config.js';
 import { costOf, hasPricing, usageFromApi, type Cost, type TokenUsage } from './pricing.js';
@@ -20,9 +20,10 @@ export interface StructuredCall {
   schema: Record<string, unknown>;
   maxTokens: number;
   effort?: Effort;
-  /** The paper's owner: counted against the shared per-user AI rate limit, and named in the usage log's metadata. */
+  /** The paper's owner, named in the usage log's metadata. Prepaid work: not counted against their per-user rate limit. */
   userId?: string;
-  stage: 'reader' | 'supervisor';
+  /** reader, citation-judge and privacy-check are light (Haiku-class) work; supervisor is the review model; review-fix is the drafting model. */
+  stage: 'reader' | 'supervisor' | 'citation-judge' | 'review-fix' | 'privacy-check';
   usdToGhs: number;
   retryAttempts: number;
   /** false for the dry run: no ai_usage_logs row. */
@@ -40,24 +41,9 @@ export interface StructuredResult {
   latencyMs: number;
 }
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * Wait for room under the gateway's Redis rate limits (global Anthropic ceiling
- * and the per-user cap) instead of failing: a review is background work.
- */
-async function waitForRateLimit(userId: string | undefined, meta: Record<string, unknown> | undefined) {
-  for (let i = 0; i < 6; i++) {
-    if (await checkRateLimit('anthropic', userId)) return;
-    const wait = 60_000 - (Date.now() % 60_000) + Math.floor(Math.random() * 2000);
-    log.info({ ...meta, waitMs: wait }, 'AI rate limit full; review waiting for the next window');
-    await sleep(wait);
-  }
-  throw Object.assign(new Error('AI rate limit stayed full for 6 minutes'), { status: 429 });
-}
-
 function tierFor(stage: StructuredCall['stage']): ModelTier {
-  return stage === 'reader' ? 'light' : 'supervision';
+  if (stage === 'supervisor') return 'supervision';
+  return stage === 'review-fix' ? 'drafting' : 'light';
 }
 
 /** One structured-output call with retries, rate limiting and real usage. */
@@ -65,7 +51,9 @@ export async function callStructured(call: StructuredCall): Promise<StructuredRe
   const start = Date.now();
   const response = await withRetry(
     async () => {
-      await waitForRateLimit(call.userId, call.meta);
+      // Background work: waits for room under the model's global limit.
+      // Not counted against the student's per-user cap (the paper is prepaid).
+      await waitForModelSlot(call.model, 'anthropic', undefined, true);
       return anthropicStructured({
         model: call.model,
         systemPrompt: call.system,
@@ -102,7 +90,7 @@ export async function callStructured(call: StructuredCall): Promise<StructuredRe
       latencyMs,
       cached: usage.cacheReadTokens > 0,
       meta: {
-        action: 'ai-review',
+        action: call.stage === 'citation-judge' ? 'citation-agent' : call.stage === 'privacy-check' ? 'privacy-check' : 'ai-review',
         paperUserId: call.userId ?? null,
         stage: call.stage,
         cacheReadTokens: usage.cacheReadTokens,

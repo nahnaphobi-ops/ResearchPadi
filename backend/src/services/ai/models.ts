@@ -12,7 +12,7 @@
  * Prices are USD per 1M tokens (list price, Oct 2026) and only feed cost
  * estimates in usage logs. Re-check them when changing a model.
  */
-export type Provider = 'anthropic' | 'openai' | 'perplexity';
+export type Provider = 'anthropic' | 'perplexity';
 export type ModelTier = 'light' | 'drafting' | 'supervision' | 'research';
 
 export interface ModelConfig {
@@ -56,34 +56,6 @@ export const MODELS: Record<string, ModelConfig> = {
     outputPricePer1M: 20.0,
     supportsCaching: true,
   },
-  // OpenAI (fallback when Anthropic is unavailable)
-  'gpt-5.4-mini': {
-    provider: 'openai',
-    model: 'gpt-5.4-mini',
-    tier: 'light',
-    maxTokens: 4096,
-    inputPricePer1M: 0.75,
-    outputPricePer1M: 4.5,
-    supportsCaching: false,
-  },
-  'gpt-5.4': {
-    provider: 'openai',
-    model: 'gpt-5.4',
-    tier: 'drafting',
-    maxTokens: 8192,
-    inputPricePer1M: 2.5,
-    outputPricePer1M: 15.0,
-    supportsCaching: false,
-  },
-  'gpt-5.5': {
-    provider: 'openai',
-    model: 'gpt-5.5',
-    tier: 'supervision',
-    maxTokens: 8192,
-    inputPricePer1M: 5.0,
-    outputPricePer1M: 30.0,
-    supportsCaching: false,
-  },
   // Perplexity Agent API preset (`fast` replaced the retired `sonar` model).
   'fast': {
     provider: 'perplexity',
@@ -97,14 +69,29 @@ export const MODELS: Record<string, ModelConfig> = {
   },
 };
 
-// Failover chains: primary → fallback. Each fallback is the other provider's
-// model of the same size, so an outage never silently moves a job up a tier.
+// Model per tier. Student text goes to Anthropic only: there is no fallback to
+// another provider, so on an outage or a full rate limit the gateway waits and
+// retries instead (gateway.service.ts).
 export const FAILOVER_CHAINS: Record<ModelTier, string[]> = {
-  light: ['claude-haiku-5-5', 'gpt-5.4-mini'],
-  drafting: ['claude-sonnet-5-5', 'gpt-5.4'],
-  supervision: ['claude-opus-5-5', 'gpt-5.5'],
+  light: ['claude-haiku-5-5'],
+  drafting: ['claude-sonnet-5-5'],
+  supervision: ['claude-opus-5-5'],
   research: ['fast'],
 };
+
+/**
+ * Default model per stage of the v2 paper pipeline (config/pipeline.ts reads
+ * the env overrides: DRAFT_MODEL, NOTES_MODEL, REVIEW_MODEL,
+ * CITATION_CHECK_MODEL, PRIVACY_MODEL). The review model can be switched to
+ * Fable by env alone.
+ */
+export const STAGE_MODEL_DEFAULTS = {
+  draft: 'claude-sonnet-5-5',
+  notes: 'claude-haiku-5-5',
+  review: 'claude-opus-5-5',
+  citationCheck: 'claude-haiku-5-5',
+  privacy: 'claude-haiku-5-5',
+} as const;
 
 /**
  * AI review stage (services/review): the reader takes notes, the supervisor

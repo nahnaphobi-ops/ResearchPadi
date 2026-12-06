@@ -1,11 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
-import OpenAI from 'openai';
 import { supabase } from '../../db/supabase.js';
 import { childLogger } from '../../lib/logger.js';
 import { getReadyRedis } from '../../lib/redis.js';
 import { aiCircuitBreaker } from '../../lib/circuit-breaker.js';
 import { assertBudget, recordSpend, getBudget } from '../../lib/ai-budget.js';
 import { callPerplexityAgent, type AgentSource } from './perplexity-agent.js';
+import { perplexityKey } from '../../config/index.js';
 import { isOfflineMode, offlineResponse } from './offline.service.js';
 import { withOriginalityRule } from './originality.js';
 import { withAccuracyRule } from './accuracy.js';
@@ -20,9 +20,10 @@ import {
 
 const log = childLogger('ai-gateway');
 
-// --- Singleton clients ---
+// --- Singleton client ---
+// Student text goes to Anthropic only (Perplexity gets research questions on
+// the v1 pipeline). There is no OpenAI chat client.
 let anthropicClient: Anthropic | null = null;
-let openaiClient: OpenAI | null = null;
 
 function getAnthropic(): Anthropic {
   if (!anthropicClient && process.env.ANTHROPIC_API_KEY) {
@@ -32,58 +33,104 @@ function getAnthropic(): Anthropic {
   return anthropicClient;
 }
 
-function getOpenAI(): OpenAI {
-  if (!openaiClient && process.env.OPENAI_API_KEY) {
-    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  if (!openaiClient) throw new Error('OPENAI_API_KEY not configured');
-  return openaiClient;
-}
-
 function hasProvider(provider: Provider): boolean {
   switch (provider) {
     case 'anthropic': return !!process.env.ANTHROPIC_API_KEY;
-    case 'openai': return !!process.env.OPENAI_API_KEY;
-    case 'perplexity': return !!process.env.PERPLEXITY_API_KEY;
+    case 'perplexity': return !!perplexityKey();
     default: return false;
   }
 }
 
+/** The model declined the request (stop_reason "refusal"). Never retried on another provider. */
+export class AiRefusalError extends Error {
+  status = 422;
+  constructor(public model: string) {
+    super('The AI model declined this request.');
+    this.name = 'AiRefusalError';
+  }
+}
+
 // --- Rate limiting (Redis-backed, works across pods) ---
-// Global per-provider ceiling protects the shared API key / provider RPM.
-const RATE_LIMITS: Record<Provider, { max: number; windowMs: number }> = {
-  anthropic: { max: 40, windowMs: 60_000 },
-  openai: { max: 50, windowMs: 60_000 },
-  perplexity: { max: 20, windowMs: 60_000 },
+// Window of the per-user cap, per provider. The global limits are per model (below).
+const RATE_LIMITS: Record<Provider, { windowMs: number }> = {
+  anthropic: { windowMs: 60_000 },
+  perplexity: { windowMs: 60_000 },
 };
+
+/**
+ * Requests per minute each model may take across all pods, the global limit
+ * per model. Override with AI_MODEL_RPM, a JSON object of model id to limit.
+ */
+const DEFAULT_MODEL_RPM: Record<ModelTier, number> = { light: 200, drafting: 80, supervision: 40, research: 20 };
+const MODEL_WINDOW_MS = 60_000;
+
+export function modelRpm(model: string, env: Record<string, string | undefined> = process.env): number {
+  try {
+    const override = env.AI_MODEL_RPM ? JSON.parse(env.AI_MODEL_RPM)[model] : undefined;
+    if (Number.isInteger(override) && override > 0) return override;
+  } catch {
+    // A broken override must not switch the limit off.
+  }
+  return DEFAULT_MODEL_RPM[MODELS[model]?.tier ?? 'supervision'];
+}
+
+/** Time until just after the current window turns over, plus up to 2s jitter so waiters don't all fire at once. */
+export function limitWaitMs(now: number, windowMs: number, random: () => number = Math.random): number {
+  return windowMs - (now % windowMs) + Math.floor(random() * 2000);
+}
+
+/**
+ * Wait for room under the model's global limit instead of failing (background
+ * jobs wait up to 6 windows, interactive calls 1). The per-user cap is not
+ * waited on: that user is told to slow down.
+ */
+export async function waitForModelSlot(
+  modelId: string,
+  provider: Provider,
+  userId: string | undefined,
+  background = false,
+): Promise<void> {
+  const maxWaits = background ? 6 : 1;
+  for (let waited = 0; ; waited++) {
+    const outcome = await checkModelLimit(modelId, provider, userId);
+    if (outcome === 'ok') return;
+    if (outcome === 'user') {
+      throw Object.assign(new Error('Too many AI requests at once. Please wait a minute and try again.'), { status: 429 });
+    }
+    if (waited >= maxWaits) {
+      throw Object.assign(new Error('The AI service is busy right now. Please try again shortly.'), { status: 429 });
+    }
+    const wait = limitWaitMs(Date.now(), MODEL_WINDOW_MS);
+    log.info({ model: modelId, waitMs: wait }, 'Model rate limit full; waiting for the next window');
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
 
 // Per-user fairness cap so one heavy user can't consume the whole bucket.
 const PER_USER_AI_MAX = parseInt(process.env.AI_RATE_LIMIT_MAX || '20', 10);
 
-export async function checkRateLimit(provider: Provider, userId?: string): Promise<boolean> {
-  const limit = RATE_LIMITS[provider];
-  const window = Math.floor(Date.now() / limit.windowMs);
+/** Count one request against the model's global limit and the user's cap. Allows the call if Redis is down. */
+async function checkModelLimit(modelId: string, provider: Provider, userId?: string): Promise<'ok' | 'user' | 'model'> {
   const redis = getReadyRedis();
-  if (!redis) return true;
-
+  if (!redis) return 'ok';
   try {
-    // Global provider ceiling
-    const globalKey = `rl:ai:${provider}:g:${window}`;
-    const globalCount = await redis.incr(globalKey);
-    if (globalCount === 1) await redis.pexpire(globalKey, limit.windowMs);
-    if (globalCount > limit.max) return false;
+    const window = Math.floor(Date.now() / MODEL_WINDOW_MS);
+    const key = `rl:ai:m:${modelId}:${window}`;
+    const count = await redis.incr(key);
+    if (count === 1) await redis.pexpire(key, MODEL_WINDOW_MS);
+    if (count > modelRpm(modelId)) return 'model';
 
-    // Per-user cap
     if (userId) {
-      const userKey = `rl:ai:${provider}:u:${userId}:${window}`;
+      const limit = RATE_LIMITS[provider];
+      const userWindow = Math.floor(Date.now() / limit.windowMs);
+      const userKey = `rl:ai:${provider}:u:${userId}:${userWindow}`;
       const userCount = await redis.incr(userKey);
       if (userCount === 1) await redis.pexpire(userKey, limit.windowMs);
-      if (userCount > PER_USER_AI_MAX) return false;
+      if (userCount > PER_USER_AI_MAX) return 'user';
     }
-    return true;
+    return 'ok';
   } catch {
-    // Fallback to allow if Redis is down
-    return true;
+    return 'ok';
   }
 }
 
@@ -121,7 +168,15 @@ export interface GatewayRequest {
    * allowance. Callers cap such use themselves.
    */
   prepaid?: boolean;
-  /** Metadata for logging */
+  /**
+   * Background work (the paper pipeline): waits up to 6 minutes for room under
+   * the model's rate limit. Interactive calls wait at most one window.
+   */
+  background?: boolean;
+  /**
+   * Metadata for the usage log. Pipeline calls put paperId, stage and round
+   * here; the cost-per-paper views read them. Never paper text.
+   */
   meta?: Record<string, any>;
 }
 
@@ -184,10 +239,8 @@ export async function aiCall(req: GatewayRequest): Promise<GatewayResponse> {
       continue;
     }
 
-    if (!(await checkRateLimit(model.provider, userId))) {
-      log.warn({ provider: model.provider }, 'Rate limit hit, trying next provider');
-      continue;
-    }
+    // Waits for room (or throws 429); never moves the text to another provider.
+    await waitForModelSlot(model.model, model.provider, userId, req.background);
 
     try {
       const start = Date.now();
@@ -213,7 +266,7 @@ export async function aiCall(req: GatewayRequest): Promise<GatewayResponse> {
         costUsd: cost,
         latencyMs,
         cached: result.cached,
-        meta,
+        meta: { ...meta, ...cacheMeta(result) },
       }).catch(err => log.debug({ err: err.message }, 'Usage log failed'));
 
       return {
@@ -231,6 +284,8 @@ export async function aiCall(req: GatewayRequest): Promise<GatewayResponse> {
         sources: result.sources,
       };
     } catch (err: any) {
+      // A refusal is the model's answer, not an outage: no retry, no circuit trip.
+      if (err instanceof AiRefusalError) throw err;
       lastError = err;
       aiCircuitBreaker.recordFailure(circuitKey);
       log.warn({ provider: model.provider, model: model.model, err: err.message }, 'AI call failed, trying next');
@@ -267,7 +322,7 @@ export async function aiStream(
     const circuitKey = `ai:${model.provider}`;
     if (model.provider === 'perplexity' || !hasProvider(model.provider)) continue;
     if (!aiCircuitBreaker.canExecute(circuitKey)) continue;
-    if (!(await checkRateLimit(model.provider, userId))) continue;
+    await waitForModelSlot(model.model, model.provider, userId, req.background);
 
     let streamed = false;
     const emit = (text: string) => {
@@ -278,9 +333,7 @@ export async function aiStream(
 
     try {
       const start = Date.now();
-      const result = model.provider === 'anthropic'
-        ? await streamAnthropic(model, prompt, systemPrompt, maxTokens, cachePrompt, emit, signal)
-        : await streamOpenAI(model, prompt, systemPrompt, maxTokens, emit, signal);
+      const result = await streamAnthropic(model, prompt, systemPrompt, maxTokens, cachePrompt, emit, signal);
       const latencyMs = Date.now() - start;
       aiCircuitBreaker.recordSuccess(circuitKey);
 
@@ -289,7 +342,7 @@ export async function aiStream(
       logUsage({
         userId, provider: model.provider, model: model.model, tier,
         inputTokens: result.inputTokens, outputTokens: result.outputTokens,
-        costUsd: cost, latencyMs, cached: result.cached, meta: { ...meta, stream: true },
+        costUsd: cost, latencyMs, cached: result.cached, meta: { ...meta, ...cacheMeta(result), stream: true },
       }).catch(err => log.debug({ err: err.message }, 'Usage log failed'));
 
       return {
@@ -299,7 +352,7 @@ export async function aiStream(
         cached: result.cached, latencyMs, attempts, truncated: result.truncated,
       };
     } catch (err: any) {
-      if (signal?.aborted) throw err;
+      if (signal?.aborted || err instanceof AiRefusalError) throw err;
       lastError = err;
       aiCircuitBreaker.recordFailure(circuitKey);
       log.warn({ provider: model.provider, model: model.model, err: err.message, streamed }, 'AI stream failed');
@@ -335,58 +388,7 @@ async function streamAnthropic(
     { signal },
   );
   stream.on('text', emit);
-  const final = await stream.finalMessage();
-
-  const text = final.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
-  return {
-    text,
-    inputTokens: final.usage?.input_tokens || 0,
-    outputTokens: final.usage?.output_tokens || 0,
-    cached: (final.usage?.cache_read_input_tokens || 0) > 0,
-    truncated: final.stop_reason === 'max_tokens',
-  };
-}
-
-async function streamOpenAI(
-  model: ModelConfig,
-  prompt: string,
-  systemPrompt: string | undefined,
-  maxTokens: number | undefined,
-  emit: (text: string) => void,
-  signal?: AbortSignal,
-): Promise<ProviderResult> {
-  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [];
-  if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
-  messages.push({ role: 'user', content: prompt });
-
-  const stream = await getOpenAI().chat.completions.create(
-    {
-      model: model.model,
-      max_completion_tokens: maxTokens || model.maxTokens,
-      messages,
-      stream: true,
-      stream_options: { include_usage: true },
-    },
-    { signal },
-  );
-
-  let text = '';
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let finish: string | null = null;
-  for await (const chunk of stream) {
-    const delta = chunk.choices[0]?.delta?.content || '';
-    if (delta) {
-      text += delta;
-      emit(delta);
-    }
-    finish = chunk.choices[0]?.finish_reason ?? finish;
-    if (chunk.usage) {
-      inputTokens = chunk.usage.prompt_tokens || 0;
-      outputTokens = chunk.usage.completion_tokens || 0;
-    }
-  }
-  return { text, inputTokens, outputTokens, cached: false, truncated: finish === 'length' };
+  return anthropicResult(model, await stream.finalMessage());
 }
 
 // --- Provider-specific calls ---
@@ -397,7 +399,32 @@ interface ProviderResult {
   outputTokens: number;
   cached: boolean;
   truncated: boolean;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   sources?: AgentSource[];
+}
+
+/** Text and usage of an Anthropic message; a refusal throws instead of returning its text. */
+function anthropicResult(model: ModelConfig, message: Anthropic.Message): ProviderResult {
+  if (message.stop_reason === 'refusal') throw new AiRefusalError(model.model);
+  const usage = message.usage;
+  const cacheReadTokens = usage?.cache_read_input_tokens || 0;
+  return {
+    text: message.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+    inputTokens: usage?.input_tokens || 0,
+    outputTokens: usage?.output_tokens || 0,
+    cached: cacheReadTokens > 0,
+    cacheReadTokens,
+    cacheWriteTokens: usage?.cache_creation_input_tokens || 0,
+    truncated: message.stop_reason === 'max_tokens',
+  };
+}
+
+/** Cache token counts for the usage log's metadata, when the provider reports them. */
+function cacheMeta(result: ProviderResult): Record<string, number> {
+  return result.cacheReadTokens === undefined
+    ? {}
+    : { cacheReadTokens: result.cacheReadTokens, cacheWriteTokens: result.cacheWriteTokens ?? 0 };
 }
 
 async function callProvider(
@@ -411,8 +438,6 @@ async function callProvider(
   switch (model.provider) {
     case 'anthropic':
       return callAnthropic(model, prompt, context, systemPrompt, maxTokens, cachePrompt);
-    case 'openai':
-      return callOpenAI(model, prompt, context, systemPrompt, maxTokens);
     case 'perplexity':
       return callPerplexity(model, prompt, systemPrompt);
     default:
@@ -450,48 +475,7 @@ async function callAnthropic(
     messages: [{ role: 'user', content: userContent }],
   });
 
-  const text = response.content
-    .map((block) => (block.type === 'text' ? block.text : ''))
-    .join('');
-  const inputTokens = response.usage?.input_tokens || 0;
-  const outputTokens = response.usage?.output_tokens || 0;
-  const cached = (response.usage?.cache_read_input_tokens || 0) > 0;
-
-  return { text, inputTokens, outputTokens, cached, truncated: response.stop_reason === 'max_tokens' };
-}
-
-async function callOpenAI(
-  model: ModelConfig,
-  prompt: string,
-  context?: Record<string, any>,
-  systemPrompt?: string,
-  maxTokens?: number,
-): Promise<ProviderResult> {
-  const client = getOpenAI();
-
-  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [];
-  if (systemPrompt) {
-    messages.push({ role: 'system', content: systemPrompt });
-  }
-
-  const userContent = context
-    ? `${prompt}\n\nContext: ${JSON.stringify(context)}`
-    : prompt;
-  messages.push({ role: 'user', content: userContent });
-
-  const response = await client.chat.completions.create({
-    model: model.model,
-    // GPT-5-series models reject `max_tokens`.
-    max_completion_tokens: maxTokens || model.maxTokens,
-    messages,
-  });
-
-  const choice = response.choices[0];
-  const text = choice?.message?.content || '';
-  const inputTokens = response.usage?.prompt_tokens || 0;
-  const outputTokens = response.usage?.completion_tokens || 0;
-
-  return { text, inputTokens, outputTokens, cached: false, truncated: choice?.finish_reason === 'length' };
+  return anthropicResult(model, response);
 }
 
 async function callPerplexity(

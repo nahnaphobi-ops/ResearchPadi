@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FAILOVER_CHAINS, MODELS, primaryModel, type ModelTier } from '../models.js';
+import { FAILOVER_CHAINS, MODELS, STAGE_MODEL_DEFAULTS, primaryModel, type ModelTier } from '../models.js';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const TIERS = Object.keys(FAILOVER_CHAINS) as ModelTier[];
@@ -21,10 +21,25 @@ test('every failover chain points at registered models of its own tier', () => {
   }
 });
 
-test('writing tiers fall back to a different provider', () => {
+test('tiers that carry student text use Anthropic models only', () => {
+  // Student papers and patient details go to no other AI provider: on an
+  // Anthropic outage the call waits and retries rather than failing over.
   for (const tier of ['light', 'drafting', 'supervision'] as const) {
     const providers = new Set(FAILOVER_CHAINS[tier].map((id) => MODELS[id].provider));
-    assert.ok(providers.size > 1, `${tier} has no cross-provider fallback`);
+    assert.deepEqual([...providers], ['anthropic'], `${tier} sends text to ${[...providers].join(', ')}`);
+  }
+});
+
+test('no OpenAI chat model is registered', () => {
+  const openai = Object.values(MODELS).filter((m) => (m.provider as string) === 'openai');
+  assert.deepEqual(openai.map((m) => m.model), []);
+});
+
+test('every pipeline stage has a registered default model', () => {
+  assert.ok(STAGE_MODEL_DEFAULTS, 'STAGE_MODEL_DEFAULTS is missing');
+  for (const [stage, id] of Object.entries(STAGE_MODEL_DEFAULTS)) {
+    assert.ok(MODELS[id], `${stage} defaults to unregistered model ${id}`);
+    assert.equal(MODELS[id].provider, 'anthropic', `${stage} default is not an Anthropic model`);
   }
 });
 
