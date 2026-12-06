@@ -23,7 +23,6 @@ import { errorHandler } from './middleware/error.middleware.js';
 import { requestLogger } from './middleware/request-logger.middleware.js';
 import { createGlobalRateLimit } from './middleware/rate-limit.middleware.js';
 import { clientIp } from './lib/client-ip.js';
-import { Sentry, sentryEnabled } from './lib/sentry.js';
 
 dotenv.config();
 
@@ -130,8 +129,7 @@ app.get('/', (req, res) => {
   res.json({ message: 'ResearchPadi API is running' });
 });
 
-// Error handling. Sentry (when SENTRY_DSN is set) records 5xx errors, scrubbed; then our handler answers.
-if (sentryEnabled()) Sentry.setupExpressErrorHandler(app);
+// Error handling (errorHandler logs at error level, which reports to Sentry: lib/error-tracking.ts)
 app.use(errorHandler);
 
 export default app;

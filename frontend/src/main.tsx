@@ -3,15 +3,15 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './App.css'
 import App from './App.tsx'
+import ErrorBoundary from './components/common/ErrorBoundary.tsx'
+import { initErrorTracking } from './utils/errorTracking.ts'
+
+initErrorTracking()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
-
-// Error tracking, only when a DSN was set at build time. Loaded after the app starts.
-const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
-if (sentryDsn) {
-  void import('./utils/sentry').then((m) => m.initSentry(sentryDsn)).catch(() => undefined)
-}

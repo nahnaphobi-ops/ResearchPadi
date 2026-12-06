@@ -258,7 +258,7 @@ async function runPipeline(job: Job<PaperJobData>) {
     const attempts = job.opts.attempts ?? 1;
     const finalAttempt = job.attemptsMade + 1 >= attempts;
     log.error({ paperId: d.paperId, err: error.message, attempt: job.attemptsMade + 1, attempts }, 'Pipeline failed');
-    if (finalAttempt) alertOps('paper_failed', { ids: { paper: d.paperId }, err: error });
+    if (finalAttempt) alertOps('paper_failed', { ids: { paper: d.paperId } });
     if (finalAttempt && isV2Research(d) && (await holdAfterFailure(d.paperId))) throw error;
     // Students see a plain message; the real error stays in the logs.
     await supabase.from('papers').update(

@@ -1,11 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alertDailyMax, alertPhones, alertSmsEnabled, alertText, sendAlert, type AlertDeps } from '../alerts.js';
-import { scrubEvent } from '../sentry.js';
 
 function fakeDeps(over: Partial<AlertDeps> = {}) {
   const sent: { to: string; text: string }[] = [];
-  const reported: string[] = [];
   const claimed = new Set<string>();
   const counts = new Map<string, number>();
   const deps: AlertDeps = {
@@ -22,21 +20,19 @@ function fakeDeps(over: Partial<AlertDeps> = {}) {
       counts.set(key, n);
       return n;
     },
-    report: (kind) => reported.push(kind),
     now: () => new Date('2026-11-19T10:15:00Z'),
     ...over,
   };
-  return { deps, sent, reported };
+  return { deps, sent };
 }
 
-test('an alert texts its title and ids, and is reported', async () => {
-  const { deps, sent, reported } = fakeDeps();
+test('an alert texts its title and ids', async () => {
+  const { deps, sent } = fakeDeps();
   assert.equal(await sendAlert('payment_needs_manual_credit', { ids: { ref: 'RP-1700000000000-ab12cd34' } }, deps), 'sent');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, '233244123456');
   assert.match(sent[0].text, /^ResearchPadi: Payment received but wallet NOT credited/);
   assert.match(sent[0].text, /ref RP-1700000000000-ab12cd34/);
-  assert.deepEqual(reported, ['payment_needs_manual_credit']);
 });
 
 test('the same kind of alert is texted once an hour; another kind still goes', async () => {
@@ -56,10 +52,9 @@ test('texts stop at the daily maximum', async () => {
   assert.equal(sent.length, 2);
 });
 
-test('off or with no phones, nothing is texted but Sentry still hears of it', async () => {
+test('off or with no phones, nothing is texted', async () => {
   const off = fakeDeps({ enabled: () => false });
   assert.equal(await sendAlert('server_error', {}, off.deps), 'off');
-  assert.deepEqual(off.reported, ['server_error']);
   const none = fakeDeps({ phones: () => [] });
   assert.equal(await sendAlert('server_error', {}, none.deps), 'no_phones');
   assert.equal(off.sent.length + none.sent.length, 0);
@@ -70,8 +65,6 @@ test('a failing SMS gateway or store never throws', async () => {
   assert.equal(await sendAlert('server_error', {}, gateway.deps), 'failed');
   const store = fakeDeps({ claimOnce: async () => { throw new Error('redis down'); } });
   assert.equal(await sendAlert('server_error', {}, store.deps), 'failed');
-  const sentry = fakeDeps({ report: () => { throw new Error('sentry down'); } });
-  assert.equal(await sendAlert('server_error', {}, sentry.deps), 'sent');
 });
 
 test('the text keeps only id-shaped values and fits one SMS', () => {
@@ -105,38 +98,3 @@ test('texts are on in production unless switched off, and off elsewhere unless s
   assert.equal(alertDailyMax({ ALERT_SMS_DAILY_MAX: 'lots' }), 20);
 });
 
-test('Sentry events lose bodies, headers, users, extras, breadcrumbs and local variables', () => {
-  const event = scrubEvent({
-    type: undefined,
-    message: 'x'.repeat(400),
-    request: {
-      method: 'POST',
-      url: 'https://api.example.test/api/shared/9f8e7d6c5b4a39281706f5e4d3c2b1a0/papers?token=secret',
-      data: { content: 'Chapter One: my invented study text' },
-      headers: { authorization: 'Bearer abc', cookie: 'sid=1' },
-      cookies: { sid: '1' },
-      query_string: 'token=secret',
-    },
-    user: { id: 'u1', ip_address: '1.2.3.4' },
-    extra: { prompt: 'invented prompt' },
-    breadcrumbs: [{ message: 'invented log line' }],
-    exception: {
-      values: [
-        {
-          type: 'Error',
-          value: 'duplicate key: Key (phone)=(+233244123456) for ama@example.test',
-          stacktrace: { frames: [{ filename: 'a.js', lineno: 1, vars: { text: 'invented paragraph' } }] },
-        },
-      ],
-    },
-  });
-  assert.deepEqual(event.request, { method: 'POST', url: 'https://api.example.test/api/shared/:id/papers' });
-  assert.equal(event.user, undefined);
-  assert.equal(event.extra, undefined);
-  assert.equal(event.breadcrumbs, undefined);
-  assert.ok(event.message!.length <= 301);
-  const ex = event.exception!.values![0];
-  assert.equal(ex.value, 'duplicate key: Key (phone)=([phone]) for [email]');
-  assert.equal(ex.stacktrace!.frames![0].vars, undefined);
-  assert.equal(ex.stacktrace!.frames![0].lineno, 1);
-});

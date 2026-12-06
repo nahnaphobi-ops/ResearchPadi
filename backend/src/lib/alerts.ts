@@ -2,14 +2,14 @@ import { adminPhones } from './admins.js';
 import { childLogger } from './logger.js';
 import { toGhanaMsisdn } from './phone.js';
 import { getReadyRedis } from './redis.js';
-import { captureError, captureProblem } from './sentry.js';
 import { isArkeselConfigured, sendSms } from '../services/sms/arkesel.service.js';
 
 /**
  * Tells the owner, by SMS, when something needs a person: money that did not
  * reach a wallet, a paper that failed after every retry, model spend over the
- * daily limit, or a server error nothing caught. Each alert also goes to
- * Sentry when it is on.
+ * daily limit, or a server error nothing caught. Every place that raises an
+ * alert also logs it at error level, which reports it to Sentry when that is on
+ * (lib/error-tracking.ts), so alerts do not report it again.
  *
  * - Texts go to ALERT_PHONES (comma-separated), or to the admin phones.
  * - On in production; ALERT_SMS_ENABLED=false turns texts off, true turns them on elsewhere.
@@ -33,8 +33,6 @@ const TITLES: Record<AlertKind, string> = {
 export interface AlertInfo {
   /** Short ids only: payment reference, paper id, day. Never text. */
   ids?: Record<string, string | number | undefined>;
-  /** The error, for Sentry only. Never put in the text. */
-  err?: unknown;
 }
 
 const ID_VALUE = /^[\w.:-]{1,64}$/;
@@ -75,18 +73,12 @@ export interface AlertDeps {
   claimOnce: (key: string, ttlSec: number) => Promise<boolean>;
   /** Adds one to `key` (kept `ttlSec`) and returns the new count. */
   count: (key: string, ttlSec: number) => Promise<number>;
-  report: (kind: AlertKind, info: AlertInfo) => void;
   now: () => Date;
 }
 
 export type AlertOutcome = 'sent' | 'off' | 'no_phones' | 'throttled' | 'daily_max' | 'failed';
 
 export async function sendAlert(kind: AlertKind, info: AlertInfo = {}, deps: AlertDeps = liveDeps): Promise<AlertOutcome> {
-  try {
-    deps.report(kind, info);
-  } catch {
-    // Sentry trouble must never stop the text.
-  }
   if (!deps.enabled()) return 'off';
   const phones = deps.phones();
   if (!phones.length) return 'no_phones';
@@ -139,11 +131,6 @@ const liveDeps: AlertDeps = {
     const n = (countedHere.get(key) ?? 0) + 1;
     countedHere.set(key, n);
     return n;
-  },
-  report(kind, info) {
-    const tags = { alert: kind, ...Object.fromEntries(Object.entries(info.ids ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])) };
-    if (info.err !== undefined) captureError(info.err, tags);
-    else captureProblem(TITLES[kind], tags);
   },
   now: () => new Date(),
 };
