@@ -1,5 +1,6 @@
 import { supabase } from '../db/supabase.js';
 import { childLogger } from './logger.js';
+import { alertOps } from './alerts.js';
 
 const log = childLogger('wallet');
 
@@ -38,6 +39,7 @@ export async function creditWallet(userId: string, amount: number, product: stri
 
   if (error) {
     log.error({ err: error.message, userId, product, reference }, 'Wallet credit failed');
+    alertOps('wallet_credit_failed', { ids: { ref: reference } });
     return { ok: false, reason: 'error' };
   }
   return { ok: true, balance: Number(data) };

@@ -24,6 +24,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.2",
     "@hocuspocus/server": "^4.7.1",
+    "@sentry/node": "10.78.0",
     "@supabase/supabase-js": "^2.108.2",
     "axios": "^1.18.0",
     "bcryptjs": "^3.0.3",
@@ -65,7 +66,6 @@
     "@types/pg": "^8.20.0",
     "@types/ws": "^8.18.2",
     "@types/xml2js": "^0.4.14",
-    "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3"

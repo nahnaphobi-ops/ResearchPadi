@@ -9,3 +9,9 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Error tracking, only when a DSN was set at build time. Loaded after the app starts.
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
+if (sentryDsn) {
+  void import('./utils/sentry').then((m) => m.initSentry(sentryDsn)).catch(() => undefined)
+}

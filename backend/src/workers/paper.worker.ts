@@ -21,6 +21,7 @@ import { draftingStarted, holdForFinalCheck, holdForPrivacy } from '../services/
 import { checkCareStudyPrivacy, privacyAgentEnabled, type PrivacyFlag } from '../services/care-study/privacy-agent.js';
 import { writeResearchPaperV2 } from '../services/pipeline-v2/research-paper.js';
 import { errorLabel } from '../services/pipeline-v2/steps.js';
+import { alertOps } from '../lib/alerts.js';
 
 const log = childLogger('paper-worker');
 
@@ -257,6 +258,7 @@ async function runPipeline(job: Job<PaperJobData>) {
     const attempts = job.opts.attempts ?? 1;
     const finalAttempt = job.attemptsMade + 1 >= attempts;
     log.error({ paperId: d.paperId, err: error.message, attempt: job.attemptsMade + 1, attempts }, 'Pipeline failed');
+    if (finalAttempt) alertOps('paper_failed', { ids: { paper: d.paperId }, err: error });
     if (finalAttempt && isV2Research(d) && (await holdAfterFailure(d.paperId))) throw error;
     // Students see a plain message; the real error stays in the logs.
     await supabase.from('papers').update(

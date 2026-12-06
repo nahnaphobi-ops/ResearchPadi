@@ -1,6 +1,7 @@
 import { supabase } from '../../db/supabase.js';
 import { childLogger } from '../../lib/logger.js';
 import { getReadyRedis } from '../../lib/redis.js';
+import { alertOps } from '../../lib/alerts.js';
 
 /**
  * Daily AI spend alert. Once an hour the worker adds up today's model spend
@@ -53,6 +54,7 @@ const liveDeps: SpendAlertDeps = {
   },
   alert(info) {
     log.error(info, 'Daily AI spend is over the alert limit');
+    alertOps('ai_spend_over_limit', { ids: { day: info.day, usd: info.spentUsd } });
   },
 };
 

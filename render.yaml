@@ -63,3 +63,11 @@
         sync: false
       - key: ALLOW_DEMO_LOGIN
         value: "false"
+      # Error tracking: the DSN from Sentry → Project settings → Client Keys. Empty turns it off.
+      - key: SENTRY_DSN
+        sync: false
+      # Alert texts (lib/alerts.ts): comma-separated phones; empty uses ADMIN_PHONE.
+      - key: ALERT_PHONES
+        sync: false
+      - key: ALERT_SMS_ENABLED
+        value: "true"
