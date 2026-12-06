@@ -4,8 +4,6 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEditor, type JSONContent } from '@tiptap/react';
 import { workspaceService } from '../services/workspaceService';
 import { useWorkspaceStore } from '../store/useWorkspaceStore';
-import { exportToDocx } from '../utils/exportDocx';
-import { exportToLatex } from '../utils/exportLatex';
 import FormatCheckDialog from '../components/workspace/format/FormatCheckDialog';
 import { useAuthStore } from '../store/useAuthStore';
 import { WorkspaceHeader } from '../components/workspace/WorkspaceHeader';
@@ -251,15 +249,20 @@ export default function WorkspaceEditor() {
     editor.chain().focus().insertContent(text).run();
   }, [editor]);
 
+  // The exporters (docx, jszip) load on the first export, not with the editor.
+  const exportFailed = useCallback(() => setError("Couldn't prepare the download. Check your connection and try again."), []);
+
   const handleExportDocx = useCallback(() => {
     if (!editor || !activeSession) return;
-    exportToDocx(editor.getHTML(), activeSession.title || 'Untitled');
-  }, [editor, activeSession]);
+    const html = editor.getHTML();
+    import('../utils/exportDocx').then((m) => m.exportToDocx(html, activeSession.title || 'Untitled')).catch(exportFailed);
+  }, [editor, activeSession, exportFailed]);
 
   const handleExportLatex = useCallback(() => {
     if (!editor || !activeSession) return;
-    void exportToLatex(editor.getHTML(), activeSession.title || 'Untitled');
-  }, [editor, activeSession]);
+    const html = editor.getHTML();
+    import('../utils/exportLatex').then((m) => m.exportToLatex(html, activeSession.title || 'Untitled')).catch(exportFailed);
+  }, [editor, activeSession, exportFailed]);
 
   const handleInsertToc = useCallback(() => {
     if (!editor) return;
