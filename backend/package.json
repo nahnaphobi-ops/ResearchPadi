@@ -15,7 +15,8 @@
     "test": "tsx --test src/services/citations/verify/__tests__/*.test.ts src/services/citations/__tests__/*.test.ts src/services/ai/__tests__/*.test.ts src/services/pipeline/__tests__/*.test.ts src/services/notebook/__tests__/*.test.ts src/services/reviews/__tests__/*.test.ts src/services/workspace/__tests__/*.test.ts src/services/rag/__tests__/*.test.ts src/lib/__tests__/*.test.ts src/services/care-study/__tests__/*.test.ts src/services/documents/__tests__/*.test.ts src/services/data/__tests__/*.test.ts src/services/review/__tests__/*.test.ts src/services/citations/agent/__tests__/*.test.ts src/services/pipeline-v2/__tests__/*.test.ts",
     "rag:verify": "tsx src/scripts/verify-sources.ts",
     "rag:harvest": "tsx src/scripts/harvest-now.ts",
-    "review:dry-run": "tsx src/scripts/review-dry-run.ts"
+    "review:dry-run": "tsx src/scripts/review-dry-run.ts",
+    "care-study:privacy-check": "tsx src/scripts/care-study-privacy-check.ts"
   },
   "keywords": [],
   "author": "",
